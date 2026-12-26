@@ -4,25 +4,26 @@
 import { MetaScan, init, enableOrDisable } from "./index";
 import { renderUI } from "./ui";
 import type { MetaScanOptions } from "./types";
-import { findFallbackScript, readScriptOptions } from "./utils/script-options";
+import { readFallbackOptions, readScriptOptions } from "./utils/script-options";
+import { addDocListener, getCurrentScript, getReadyState } from "./utils/safe-dom";
 import { logger } from "./utils/logger";
 import { stateManager } from "./state";
 
 // The tag that loaded this script. It must be read now, while the script runs:
 // afterwards currentScript is null.
 const ownScript: HTMLElement | null =
-  typeof document !== "undefined"
-    ? (document.currentScript as HTMLElement | null)
-    : null;
+  typeof document !== "undefined" ? getCurrentScript(document) : null;
 
 // Set up global object
 if (typeof window !== "undefined") {
   window.MetaScan = MetaScan;
 
-  // Options come from our own tag. With no currentScript (a loader, a module),
-  // fall back to a script whose URL looks like ours. A found tag with
-  // data-auto-enable="false" is never overridden.
-  const scriptOptions = readScriptOptions(ownScript ?? findFallbackScript(document));
+  // Options come from our own tag. With no real currentScript (a loader, a
+  // module, a page element that took its name), the page could have supplied
+  // the tags, so only data-auto-enable="false" is taken from them.
+  const scriptOptions = ownScript
+    ? readScriptOptions(ownScript)
+    : readFallbackOptions(document);
 
   const autoInitialize = () => {
     logger.info("Starting autoInitialize function");
@@ -56,8 +57,8 @@ if (typeof window !== "undefined") {
   };
 
   // Run auto-init when DOM is loaded
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", autoInitialize);
+  if (getReadyState(document) === "loading") {
+    addDocListener(document, "DOMContentLoaded", autoInitialize);
   } else {
     setTimeout(autoInitialize, 0);
   }

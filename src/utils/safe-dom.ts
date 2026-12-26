@@ -64,3 +64,50 @@ export function getCharset(doc: Document): string | undefined {
   const value = readProp<unknown>(doc, "characterSet");
   return typeof value === "string" ? value : undefined;
 }
+
+/**
+ * The script that is running now. A page element named "currentScript"
+ * (<img name="currentScript">) replaces the property on the document object,
+ * so it is read from the prototype and accepted only when it is a real script.
+ */
+export function getCurrentScript(doc: Document): HTMLScriptElement | null {
+  const el = readProp<unknown>(doc, "currentScript");
+  if (!el || typeof el !== "object") return null;
+  const tag = (el as { tagName?: unknown }).tagName;
+  return typeof tag === "string" && tag.toUpperCase() === "SCRIPT"
+    ? (el as HTMLScriptElement)
+    : null;
+}
+
+export function getReadyState(doc: Document): string {
+  const value = readProp<unknown>(doc, "readyState");
+  return typeof value === "string" ? value : "complete";
+}
+
+export function getBaseURI(doc: Document): string {
+  const value = readProp<unknown>(doc, "baseURI");
+  return typeof value === "string" ? value : "";
+}
+
+export function getVisibilityState(doc: Document): string {
+  const value = readProp<unknown>(doc, "visibilityState");
+  return typeof value === "string" ? value : "visible";
+}
+
+export function addDocListener(
+  doc: Document,
+  type: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  listener: (event: any) => void
+): void {
+  callMethod<void>(doc, "addEventListener", type, listener);
+}
+
+export function removeDocListener(
+  doc: Document,
+  type: string,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  listener: (event: any) => void
+): void {
+  callMethod<void>(doc, "removeEventListener", type, listener);
+}

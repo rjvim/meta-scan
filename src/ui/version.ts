@@ -9,9 +9,9 @@ export const version = resolveVersion(
   typeof __META_SCAN_VERSION__ === "undefined" ? undefined : __META_SCAN_VERSION__
 );
 
-const RELEASES = "https://github.com/rjvim/meta-scan/releases";
+const PACKAGE_PAGE = "https://www.npmjs.com/package/meta-scan";
 
-/** Link to this version's release page, or the release list for a bad version. */
+/** Link to this version's npm page, or the package page for a bad version. */
 export function releaseUrl(value: string): string {
-  return VERSION_PATTERN.test(value) ? `${RELEASES}/tag/v${value}` : RELEASES;
+  return VERSION_PATTERN.test(value) ? `${PACKAGE_PAGE}/v/${value}` : PACKAGE_PAGE;
 }

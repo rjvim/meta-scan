@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { findFallbackScript, readScriptOptions } from "./script-options";
+import { findFallbackScripts, readFallbackOptions, readScriptOptions } from "./script-options";
 
 afterEach(() => {
   document.head.innerHTML = "";
@@ -41,7 +41,7 @@ describe("readScriptOptions", () => {
   });
 });
 
-describe("findFallbackScript", () => {
+describe("findFallbackScripts", () => {
   it("accepts auto.global.js, auto.js and /meta-scan paths", () => {
     for (const src of [
       "/js/auto.global.js",
@@ -50,13 +50,31 @@ describe("findFallbackScript", () => {
     ]) {
       document.head.innerHTML = "";
       const s = tag(src);
-      expect(findFallbackScript(document)).toBe(s);
+      expect(findFallbackScripts(document)).toEqual([s]);
     }
   });
 
   it("rejects a script that only has meta-scan in its query or host", () => {
     tag("/js/other.js?meta-scan");
     tag("https://meta-scan.evil.example/x.js");
-    expect(findFallbackScript(document)).toBeNull();
+    expect(findFallbackScripts(document)).toEqual([]);
+  });
+});
+
+describe("readFallbackOptions", () => {
+  it("is off when any own-looking tag says false, even if another says true", () => {
+    tag("/a/auto.global.js", { "auto-enable": "true" });
+    tag("/b/auto.global.js", { "auto-enable": "false" });
+    expect(readFallbackOptions(document).autoEnable).toBe(false);
+  });
+
+  it("ignores every other option", () => {
+    tag("/a/auto.global.js", { "enable-tap-feature": "true", position: "top-left", theme: "dark" });
+    expect(readFallbackOptions(document)).toEqual({
+      found: true,
+      autoEnable: true,
+      autoUpdate: true,
+      enableTapFeature: false,
+    });
   });
 });

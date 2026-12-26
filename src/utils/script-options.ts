@@ -1,10 +1,10 @@
 /**
  * Reads the options a site sets on the meta-scan script tag. The tag is the
- * script that is running (document.currentScript), never a page lookup.
+ * script that is running, read through the safe reader, never a page lookup.
  */
 import type { Corner } from "../types";
 import { parseCorner, parseTheme, type Theme } from "../state/validate";
-import { queryAll } from "./safe-dom";
+import { getBaseURI, queryAll } from "./safe-dom";
 
 export interface ScriptOptions {
   /** True when a script tag was found at all. */
@@ -27,16 +27,31 @@ function pathOf(src: string, base: string): string {
 }
 
 /**
- * Old lookup, kept so that sites which load the script in a way that has no
- * currentScript keep working. It only accepts a script whose URL path ends in
- * auto.global.js or auto.js, or contains /meta-scan.
+ * Scripts whose URL path ends in auto.global.js or auto.js, or contains
+ * /meta-scan. Used only when the running script cannot be read for certain.
  */
-export function findFallbackScript(doc: Document): HTMLScriptElement | null {
-  for (const script of queryAll(doc, "script[src]")) {
-    const path = pathOf(script.getAttribute("src") ?? "", doc.baseURI);
-    if (OWN_FILE.test(path)) return script as HTMLScriptElement;
-  }
-  return null;
+export function findFallbackScripts(doc: Document): HTMLScriptElement[] {
+  const base = getBaseURI(doc);
+  return queryAll(doc, "script[src]").filter((script) =>
+    OWN_FILE.test(pathOf(script.getAttribute("src") ?? "", base))
+  ) as HTMLScriptElement[];
+}
+
+/**
+ * Options when the running script is unknown (a module, a loader, a clobbered
+ * currentScript). The page may have supplied the tags, so only the fail-safe
+ * direction is taken: any own-looking tag that says data-auto-enable="false"
+ * keeps the panel off. Every other option stays at its default.
+ */
+export function readFallbackOptions(doc: Document): ScriptOptions {
+  const tags = findFallbackScripts(doc);
+  const off = tags.some((tag) => tag.getAttribute("data-auto-enable") === "false");
+  return {
+    found: tags.length > 0,
+    autoEnable: !off,
+    autoUpdate: true,
+    enableTapFeature: false,
+  };
 }
 
 export function readScriptOptions(script: HTMLElement | null): ScriptOptions {

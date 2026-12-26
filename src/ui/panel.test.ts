@@ -29,6 +29,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const baseProps = {
+  refreshMetadata: () => {},
+  toggleTheme: () => {},
+  showSettingsMenu: false,
+  toggleSettingsMenu: () => {},
+  showPositionMenu: false,
+  togglePositionMenu: () => {},
+  changePosition: () => {},
+  uiState: { isOpen: true, position: "top-right", theme: "light" } as never,
+  version: "1.0.0",
+};
+
 describe("MetadataImage", () => {
   it("loads nothing until the user clicks Load preview", () => {
     const root = mount(h(MetadataImage, { src: "https://a.test/p.png" }));
@@ -40,6 +52,21 @@ describe("MetadataImage", () => {
     const img = root.querySelector("img")!;
     expect(img.getAttribute("referrerpolicy")).toBe("no-referrer");
     expect(img.getAttribute("loading")).toBe("lazy");
+  });
+
+  it("asks again when the page's image address changes", () => {
+    const withImage = (url: string) => {
+      document.head.innerHTML = `<meta property="og:image" content="${url}">`;
+      return h(MetadataLayout, { ...baseProps, metadata: extractMetadata() });
+    };
+    const root = mount(withImage("https://a.test/one.png"));
+    const load = [...root.querySelectorAll("button")].find((b) => b.textContent?.includes("Load preview"));
+    expect(load).toBeDefined();
+    act(() => { load!.dispatchEvent(trusted(new Event("click", { bubbles: true }))); });
+    expect(root.querySelector("img")).not.toBeNull();
+    act(() => render(withImage("https://a.test/two.png"), host));
+    expect(root.querySelector("img")).toBeNull();
+    expect([...root.querySelectorAll("button")].some((b) => b.textContent?.includes("Load preview"))).toBe(true);
   });
 
   it("shows a bad address as text with a note", () => {
@@ -113,5 +140,22 @@ describe("ErrorBoundary", () => {
     const root = mount(h("div", null, h(ErrorBoundary, null, h(Boom, null)), h("button", null, "toggle")));
     expect(root.textContent).toContain("could not show");
     expect(root.querySelector("button")).not.toBeNull();
+  });
+
+  it("recovers when it gets fresh data", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const Maybe = ({ bad }: { bad: boolean }) => {
+      if (bad) throw new Error("boom");
+      return h("p", null, "fine");
+    };
+    const tree = (key: object, bad: boolean) =>
+      h(ErrorBoundary, { resetKey: key, children: h(Maybe, { bad }) });
+    const first = {};
+    const root = mount(tree(first, true));
+    expect(root.textContent).toContain("could not show");
+    act(() => render(tree(first, false), host));
+    expect(root.textContent).toContain("could not show");
+    act(() => render(tree({}, false), host));
+    expect(root.textContent).toBe("fine");
   });
 });

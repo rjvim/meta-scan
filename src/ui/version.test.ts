@@ -9,8 +9,8 @@ describe("version", () => {
     expect(resolveVersion({ href: "x" })).toBe("0.0.0");
     expect(resolveVersion(undefined)).toBe("0.0.0");
   });
-  it("builds the release link only from a valid version", () => {
-    expect(releaseUrl("0.15.0")).toBe("https://github.com/rjvim/meta-scan/releases/tag/v0.15.0");
-    expect(releaseUrl("x:../../evil")).toBe("https://github.com/rjvim/meta-scan/releases");
+  it("builds the npm link only from a valid version", () => {
+    expect(releaseUrl("0.15.0")).toBe("https://www.npmjs.com/package/meta-scan/v/0.15.0");
+    expect(releaseUrl("x:../../evil")).toBe("https://www.npmjs.com/package/meta-scan");
   });
 });

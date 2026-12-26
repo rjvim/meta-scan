@@ -1,14 +1,27 @@
 import { Component, type ComponentChildren } from "preact";
 
+interface Props {
+  children: ComponentChildren;
+  /** When this value changes, the boundary tries to render its children again. */
+  resetKey?: unknown;
+}
+
 interface State {
   failed: boolean;
+  resetKey: unknown;
 }
 
 /** Shows one plain line when the panel body fails to render. */
-export class ErrorBoundary extends Component<{ children: ComponentChildren }, State> {
-  state: State = { failed: false };
+export class ErrorBoundary extends Component<Props, State> {
+  state: State = { failed: false, resetKey: this.props.resetKey };
 
-  static getDerivedStateFromError(): State {
+  static getDerivedStateFromProps(props: Props, state: State): Partial<State> | null {
+    return props.resetKey !== state.resetKey
+      ? { failed: false, resetKey: props.resetKey }
+      : null;
+  }
+
+  static getDerivedStateFromError(): Partial<State> {
     return { failed: true };
   }
 

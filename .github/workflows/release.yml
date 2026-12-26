@@ -70,6 +70,9 @@ jobs:
       - name: Build
         run: pnpm run build
 
+      - name: Check README matches the built file
+        run: pnpm run check:readme
+
       - name: Pack
         run: |
           mkdir pkg

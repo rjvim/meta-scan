@@ -1,3 +1,26 @@
+# v0.16.0 (Sat Dec 26 2026)
+
+#### 🔒 Security
+
+- The script reads its own tag through the document's prototype and accepts only a real script element, so `<img name="currentScript">` can no longer turn the panel on or change its options. When the running script cannot be read, any tag that looks like MetaScan's and says `data-auto-enable="false"` keeps it off; no other option is taken from such a tag.
+- All remaining reads of the page's `document` go through the safe reader, and a test fails if a raw `document.<name>` appears in `src`.
+- "Load preview" asks again when the page's image address changes.
+
+#### 🐛 Bug Fix
+
+- `enableOrDisable` no longer throws when `window.MetaScan` is not set.
+- The panel recovers from a failed render when fresh data arrives.
+- The Version link points to the npm page of the version.
+
+#### ⚠️ Changes to importing
+
+- `import "meta-scan"` gives the functions and does not start the panel. `import "meta-scan/auto"` starts it by itself, like the script tag. The new `./auto` export has types for both module formats.
+- The README snippets pin 0.16.0 with the hash of the built file; `pnpm check:readme` compares version, hash and sizes with `dist/auto.global.js`, and the release build runs it.
+- The build no longer puts the current year in the banner, so the same source gives the same file.
+- `.env.example` is removed; releases use trusted publishing and need no token.
+
+---
+
 # v0.15.0 (Sun Apr 20 2025)
 
 #### 🚀 Enhancement

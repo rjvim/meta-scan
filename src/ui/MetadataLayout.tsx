@@ -19,6 +19,7 @@ import { Toast } from "./components/Toast";
 import { copyToClipboard } from "./clipboard";
 import { onTrusted, startedInside } from "./events";
 import { safeImageUrl } from "./image-url";
+import { addDocListener, removeDocListener } from "../utils/safe-dom";
 import { getJsonLdType, getTypeFromUrl } from "./type-name";
 
 // Define the order of fields for each category
@@ -463,9 +464,9 @@ const MetadataLayout = ({
       }
     };
     
-    document.addEventListener('keydown', handleKeyDown);
+    addDocListener(document, 'keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
+      removeDocListener(document, 'keydown', handleKeyDown);
     };
   }, [searchTerm]);
 
@@ -593,6 +594,7 @@ const MetadataLayout = ({
           <>
             {!debouncedSearchTerm && metadata.opengraph?.["og:image"] && (
               <MetadataImage
+                key={metadata.opengraph["og:image"]}
                 src={metadata.opengraph["og:image"] || null}
                 alt={metadata.opengraph["og:title"] || metadata.general?.title || ""}
               />
@@ -616,6 +618,7 @@ const MetadataLayout = ({
           <>
             {!debouncedSearchTerm && metadata.twitter?.["twitter:image"] && (
               <MetadataImage
+                key={metadata.twitter["twitter:image"]}
                 src={metadata.twitter["twitter:image"] || null}
                 alt={metadata.twitter["twitter:title"] || metadata.general?.title || ""}
               />

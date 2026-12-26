@@ -4,7 +4,7 @@ import path from "node:path";
 
 const banner = `/**
  * MetaScan - Metadata Extraction Tool
- * Copyright (c) ${new Date().getFullYear()}
+ * Copyright (c) MetaScan authors
  * MIT License
  */`;
 
