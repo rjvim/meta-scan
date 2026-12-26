@@ -6,6 +6,7 @@
  */
 import { stateManager } from "~/state";
 import { renderUI, unmountUI } from "~/ui";
+import { queryAll } from "~/utils/safe-dom";
 import { createChromeStoragePort } from "./storage";
 
 // The page's script tag panel and the panel of a reloaded extension use this
@@ -20,7 +21,7 @@ interface Marker {
 const world = globalThis as unknown as Record<string, Marker | undefined>;
 
 function removeForeignPanels(): void {
-  document.querySelectorAll(`#${HOST_ID}`).forEach((el) => el.remove());
+  queryAll(document, `#${HOST_ID}`).forEach((el) => el.remove());
 }
 
 async function open(): Promise<void> {
