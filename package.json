@@ -46,7 +46,7 @@
     "dev:build": "NODE_ENV=development tsdown --watch",
     "build": "npm run build:css && NODE_ENV=production tsdown",
     "build:css": "postcss ./src/ui/styles.css -o ./src/ui/styles.processed.css",
-    "type-check": "tsc --noEmit",
+    "type-check": "tsc --noEmit && tsc --noEmit -p extension",
     "test": "vitest run",
     "check:readme": "node scripts/check-readme.mjs",
     "serve": "serve",

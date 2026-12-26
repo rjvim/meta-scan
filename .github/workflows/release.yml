@@ -64,11 +64,12 @@ jobs:
       - name: Type check
         run: pnpm run type-check
 
-      - name: Test
-        run: pnpm run test
-
+      # Before the tests: some of them read dist/.
       - name: Build
         run: pnpm run build
+
+      - name: Test
+        run: pnpm run test
 
       - name: Check README matches the built file
         run: pnpm run check:readme

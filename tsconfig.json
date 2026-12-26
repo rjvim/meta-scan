@@ -15,7 +15,7 @@
         "importHelpers": true,
         "allowImportingTsExtensions": true,
         "skipLibCheck": true,
-        "types": ["node", "chrome"],
+        "types": ["node"],
         "esModuleInterop": true,
         "allowSyntheticDefaultImports": true,
         "experimentalDecorators": true,
@@ -37,8 +37,7 @@
     },
     "include": [
         "src/**/*.ts",
-        "src/**/*.tsx",
-        "extension/**/*.ts"
+        "src/**/*.tsx"
     ],
     "exclude": [
         "node_modules",
