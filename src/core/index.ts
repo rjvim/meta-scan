@@ -1,362 +1,295 @@
 /**
- * Core functionality for metadata extraction
+ * Core functionality for metadata extraction.
+ * Reads only from the Document it is given, so it can run on a server DOM.
  */
 import { logger } from "~/utils/logger";
 import type { MetadataResult, StructuredData, MissingMetadata, MissingTag } from "../types";
+import {
+  LIMITS,
+  METADATA_CATEGORIES,
+  METADATA_SCHEMA,
+  UNSAFE_KEYS,
+} from "./rules";
 
-/**
- * Extract metadata from the current page
- * This is the main function that scans the DOM for metadata
- *
- * @returns The extracted metadata object
- */
-/**
- * Schema for expected metadata tags with their importance levels
- */
-const METADATA_SCHEMA = {
-  general: [
-    { key: "title", importance: "critical", description: "Page title" },
-    { key: "meta:description", importance: "critical", description: "Page description" },
-    { key: "meta:keywords", importance: "medium", description: "Page keywords" },
-    { key: "link:favicon", importance: "low", description: "Favicon" },
-  ],
-  opengraph: [
-    { key: "og:title", importance: "critical", description: "OG title" },
-    { key: "og:description", importance: "critical", description: "OG description" },
-    { key: "og:image", importance: "critical", description: "OG image" },
-    { key: "og:url", importance: "medium", description: "OG URL" },
-    { key: "og:type", importance: "medium", description: "OG type" },
-    { key: "og:site_name", importance: "low", description: "OG site name" },
-  ],
-  twitter: [
-    { key: "twitter:title", importance: "medium", description: "Twitter title" },
-    { key: "twitter:description", importance: "medium", description: "Twitter description" },
-    { key: "twitter:image", importance: "medium", description: "Twitter image" },
-    { key: "twitter:card", importance: "medium", description: "Twitter card type" },
-    { key: "twitter:site", importance: "low", description: "Twitter site account" },
-    { key: "twitter:creator", importance: "low", description: "Twitter content creator" },
-  ],
-  technical: [
-    { key: "meta:viewport", importance: "critical", description: "Viewport settings" },
-    { key: "link:canonical", importance: "medium", description: "Canonical URL" },
-    { key: "meta:robots", importance: "medium", description: "Robots directives" },
-    { key: "html:lang", importance: "medium", description: "Page language" },
-  ]
-};
+export * from "./rules";
 
 /**
  * Detect missing metadata based on the schema
  */
-function detectMissingMetadata(metadata: MetadataResult): MissingMetadata {
+export function detectMissingMetadata(metadata: MetadataResult): MissingMetadata {
   const missing: MissingMetadata = {
     general: [],
     opengraph: [],
     twitter: [],
     technical: [],
-    hasCritical: false
+    hasCritical: false,
   };
 
-  // Check each category against the schema
-  Object.keys(METADATA_SCHEMA).forEach((category) => {
-    const schema = METADATA_SCHEMA[category as keyof typeof METADATA_SCHEMA];
-    const data = metadata[category as keyof typeof METADATA_SCHEMA];
+  for (const category of METADATA_CATEGORIES) {
+    const data = (metadata[category] ?? {}) as Record<string, unknown>;
 
-    schema.forEach((item) => {
-      // Check if the key exists and has a value
-      const value = data[item.key as keyof typeof data];
-      if (value === undefined || value === null || value === '' || 
-          (Array.isArray(value) && value.length === 0)) {
+    for (const item of METADATA_SCHEMA[category]) {
+      const value = Object.prototype.hasOwnProperty.call(data, item.key)
+        ? data[item.key]
+        : undefined;
+      if (
+        value === undefined ||
+        value === null ||
+        value === "" ||
+        (Array.isArray(value) && value.length === 0)
+      ) {
         const missingTag: MissingTag = {
           key: item.key,
-          importance: item.importance as 'critical' | 'medium' | 'low',
-          description: item.description
+          importance: item.importance,
+          description: item.description,
         };
-        const categoryArray = missing[category as keyof typeof missing] as MissingTag[];
-        categoryArray.push(missingTag);
-        
-        // Track if there are any critical missing tags
-        if (item.importance === 'critical') {
-          missing.hasCritical = true;
-        }
+        missing[category].push(missingTag);
+        if (item.importance === "critical") missing.hasCritical = true;
       }
-    });
-  });
+    }
+  }
 
   return missing;
 }
 
-export function extractMetadata(): MetadataResult {
+/** Collects notes about anything that was cut to fit a limit. */
+class Truncation {
+  private notes = new Set<string>();
+  note(what: string): void {
+    this.notes.add(what);
+  }
+  list(): string[] | undefined {
+    return this.notes.size > 0 ? [...this.notes] : undefined;
+  }
+}
+
+function clip(value: string, cut: Truncation, what: string): string {
+  if (value.length <= LIMITS.maxValueLength) return value;
+  cut.note(`${what} value cut to ${LIMITS.maxValueLength} characters`);
+  return value.slice(0, LIMITS.maxValueLength);
+}
+
+export function extractMetadata(doc: Document = document): MetadataResult {
   logger.info("Extracting metadata from page");
 
-  // Extract structured data
-  const structuredData = extractStructuredData();
+  const cut = new Truncation();
+  const q = (selector: string): Element | null => {
+    try {
+      return doc.querySelector(selector);
+    } catch {
+      return null;
+    }
+  };
+  const attr = (selector: string, name: string, what: string): string | undefined => {
+    const value = q(selector)?.getAttribute(name);
+    return value ? clip(value, cut, what) : undefined;
+  };
+  const metaName = (name: string) => attr(`meta[name="${name}"]`, "content", name);
+  const metaProperty = (name: string) => attr(`meta[property="${name}"]`, "content", name);
+
+  const keywords = metaName("keywords");
+  const structuredData = extractStructuredData(doc, cut);
 
   const metadata: MetadataResult = {
     general: {
-      "title": document.title,
-      "meta:description": getMetaContent("description"),
-      "meta:author": getMetaContent("author"),
-      "meta:keywords": getMetaContentAsList("keywords"),
-      "link:favicon": extractFavicons(),
-      "meta:theme-color": getMetaContent("theme-color"),
+      "title": doc.title ? clip(doc.title, cut, "title") : doc.title,
+      "meta:description": metaName("description"),
+      "meta:author": metaName("author"),
+      "meta:keywords": keywords
+        ? keywords.split(",").map((item) => item.trim()).filter(Boolean)
+        : undefined,
+      "link:favicon": extractFavicons(doc, cut),
+      "meta:theme-color": metaName("theme-color"),
     },
     opengraph: {
-      "og:title": getMetaProperty("og:title"),
-      "og:description": getMetaProperty("og:description"),
-      "og:image": getMetaProperty("og:image"),
-      "og:url": getMetaProperty("og:url"),
-      "og:type": getMetaProperty("og:type"),
-      "og:site_name": getMetaProperty("og:site_name"),
+      "og:title": metaProperty("og:title"),
+      "og:description": metaProperty("og:description"),
+      "og:image": metaProperty("og:image"),
+      "og:url": metaProperty("og:url"),
+      "og:type": metaProperty("og:type"),
+      "og:site_name": metaProperty("og:site_name"),
     },
     twitter: {
-      "twitter:title": getMetaName("twitter:title"),
-      "twitter:description": getMetaName("twitter:description"),
-      "twitter:image": getMetaName("twitter:image"),
-      "twitter:card": getMetaName("twitter:card"),
-      "twitter:site": getMetaName("twitter:site"),
-      "twitter:creator": getMetaName("twitter:creator"),
+      "twitter:title": metaName("twitter:title"),
+      "twitter:description": metaName("twitter:description"),
+      "twitter:image": metaName("twitter:image"),
+      "twitter:card": metaName("twitter:card"),
+      "twitter:site": metaName("twitter:site"),
+      "twitter:creator": metaName("twitter:creator"),
     },
     technical: {
-      "meta:viewport": getMetaContent("viewport"),
-      "meta:charset": document.characterSet,
-      "link:canonical": getLinkHref("canonical"),
-      "meta:robots": getMetaContent("robots"),
-      "html:lang": document.documentElement.lang || undefined,
-      "meta:content-security-policy": getMetaHttpEquiv("Content-Security-Policy"),
-      "header:strict-transport-security": extractSecurityHeaders(),
+      "meta:viewport": metaName("viewport"),
+      // Some server DOMs have no characterSet or documentElement
+      "meta:charset": doc.characterSet || undefined,
+      "link:canonical": attr('link[rel="canonical"]', "href", "canonical"),
+      "meta:robots": metaName("robots"),
+      "html:lang": doc.documentElement?.lang || undefined,
+      "meta:content-security-policy": attr(
+        'meta[http-equiv="Content-Security-Policy"]',
+        "content",
+        "content-security-policy"
+      ),
+      "header:strict-transport-security": attr(
+        'meta[http-equiv="Strict-Transport-Security"]',
+        "content",
+        "strict-transport-security"
+      ),
     },
     structured: structuredData,
     extractedAt: new Date().toISOString(),
   };
-  
-  // Detect missing metadata
+
   metadata.missing = detectMissingMetadata(metadata);
+  const truncated = cut.list();
+  if (truncated) metadata.truncated = truncated;
 
   logger.info("Metadata extracted:", metadata);
   return metadata;
 }
 
 /**
- * Helper to get meta tag content as a list (for keywords)
- */
-function getMetaContentAsList(name: string): string[] | undefined {
-  const content = getMetaContent(name);
-  if (!content) return undefined;
-  
-  // Split by comma and trim whitespace
-  return content.split(',').map(item => item.trim()).filter(Boolean);
-}
-
-/**
- * Helper to get link href by rel
- */
-function getLinkHref(rel: string): string | undefined {
-  const link = document.querySelector(`link[rel="${rel}"]`);
-  return link ? link.getAttribute("href") || undefined : undefined;
-}
-
-/**
- * Helper to get meta http-equiv content
- */
-function getMetaHttpEquiv(httpEquiv: string): string | undefined {
-  const meta = document.querySelector(`meta[http-equiv="${httpEquiv}"]`);
-  return meta ? meta.getAttribute("content") || undefined : undefined;
-}
-
-/**
  * Extract all favicon and icon links
  */
-function extractFavicons(): string[] | undefined {
+function extractFavicons(doc: Document, cut: Truncation): string[] | undefined {
   const icons: string[] = [];
-  
+  const add = (value: string | null | undefined) => {
+    if (value) icons.push(clip(value, cut, "favicon"));
+  };
+
   try {
-    // Standard favicon
-    const favicon = document.querySelector('link[rel="icon"]');
-    if (favicon && favicon.getAttribute("href")) {
-      const href = favicon.getAttribute("href");
-      if (href) icons.push(href);
-    }
-    
-    // Apple touch icons
-    const appleIcons = document.querySelectorAll('link[rel="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"]');
-    appleIcons.forEach(icon => {
-      const href = icon.getAttribute("href");
-      if (href) icons.push(href);
-    });
-    
-    // MS application icons
-    const msIcon = document.querySelector('meta[name="msapplication-TileImage"]');
-    if (msIcon && msIcon.getAttribute("content")) {
-      const content = msIcon.getAttribute("content");
-      if (content) icons.push(content);
-    }
-    
-    // Shortcut icon (old favicon specification)
-    const shortcutIcon = document.querySelector('link[rel="shortcut icon"]');
-    if (shortcutIcon && shortcutIcon.getAttribute("href")) {
-      const href = shortcutIcon.getAttribute("href");
-      if (href) icons.push(href);
-    }
+    add(doc.querySelector('link[rel="icon"]')?.getAttribute("href"));
+    doc
+      .querySelectorAll('link[rel="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"]')
+      .forEach((icon) => add(icon.getAttribute("href")));
+    add(doc.querySelector('meta[name="msapplication-TileImage"]')?.getAttribute("content"));
+    add(doc.querySelector('link[rel="shortcut icon"]')?.getAttribute("href"));
   } catch (error) {
-    logger.error('Error extracting favicons:', error);
+    logger.error("Error extracting favicons:", error);
   }
-  
+
   return icons.length > 0 ? icons : undefined;
 }
 
 /**
- * Extract security-related headers
+ * Copy parsed JSON with a depth limit and without keys that could change
+ * an object's prototype. Anything deeper than the limit becomes a marker.
  */
-function extractSecurityHeaders(): string | undefined {
-  // For client-side, we can only check meta tags
-  // Server headers would require a separate API call
-  try {
-    const hstsTag = document.querySelector('meta[http-equiv="Strict-Transport-Security"]');
-    return hstsTag ? hstsTag.getAttribute("content") || undefined : undefined;
-  } catch (error) {
-    logger.error('Error extracting security headers:', error);
-    return undefined;
+function sanitizeJson(value: unknown, depth: number, cut: Truncation): unknown {
+  if (value === null || typeof value !== "object") {
+    return typeof value === "string" ? clip(value, cut, "JSON-LD") : value;
+  }
+  if (depth >= LIMITS.maxJsonDepth) {
+    cut.note(`JSON-LD nesting cut at depth ${LIMITS.maxJsonDepth}`);
+    return "[max depth reached]";
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeJson(item, depth + 1, cut));
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (UNSAFE_KEYS.has(key)) continue;
+    out[key] = sanitizeJson(item, depth + 1, cut);
+  }
+  return out;
+}
+
+function propValue(element: Element): string | null {
+  if (element.hasAttribute("content")) return element.getAttribute("content");
+  switch (element.tagName) {
+    case "META":
+      return element.getAttribute("content");
+    case "IMG":
+      return element.getAttribute("src");
+    case "A":
+      return element.getAttribute("href");
+    case "TIME":
+      return element.getAttribute("datetime");
+    default:
+      return element.textContent;
   }
 }
 
 /**
  * Extract structured data (JSON-LD, Microdata)
  */
-function extractStructuredData(): StructuredData | undefined {
+function extractStructuredData(doc: Document, cut: Truncation): StructuredData | undefined {
   try {
-    const result: StructuredData = {
-      jsonLd: [],
+    const result: StructuredData = { jsonLd: [], microdata: [] };
+
+    try {
+      const scripts = Array.from(doc.querySelectorAll('script[type="application/ld+json"]'));
+      if (scripts.length > LIMITS.maxJsonLdBlocks) {
+        cut.note(`JSON-LD blocks cut to ${LIMITS.maxJsonLdBlocks} of ${scripts.length}`);
+      }
+      scripts.slice(0, LIMITS.maxJsonLdBlocks).forEach((script, index) => {
+        const content = script.textContent;
+        if (!content) return;
+        try {
+          if (content.length > LIMITS.maxJsonLdChars) {
+            throw new Error(`JSON-LD block larger than ${LIMITS.maxJsonLdChars} characters`);
+          }
+          result.jsonLd.push(sanitizeJson(JSON.parse(content), 0, cut));
+        } catch (err) {
+          logger.warn(`Failed to parse JSON-LD script #${index + 1}:`, err);
+          result.jsonLd.push({
+            __error: "Failed to parse JSON-LD",
+            __errorMessage: err instanceof Error ? err.message : String(err),
+            __rawContent: content.substring(0, 150) + (content.length > 150 ? "..." : ""),
+          });
+        }
+      });
+    } catch (jsonLdError) {
+      logger.error("Error extracting JSON-LD data:", jsonLdError);
+    }
+
+    try {
+      const items = Array.from(doc.querySelectorAll("[itemscope]"));
+      if (items.length > LIMITS.maxMicrodataItems) {
+        cut.note(`microdata items cut to ${LIMITS.maxMicrodataItems} of ${items.length}`);
+      }
+      items.slice(0, LIMITS.maxMicrodataItems).forEach((element, index) => {
+        try {
+          const props: Record<string, string> = {};
+          const propElements = Array.from(element.querySelectorAll("[itemprop]"));
+          if (propElements.length > LIMITS.maxPropsPerItem) {
+            cut.note(`microdata properties cut to ${LIMITS.maxPropsPerItem} per item`);
+          }
+          for (const propElement of propElements.slice(0, LIMITS.maxPropsPerItem)) {
+            const propName = propElement.getAttribute("itemprop");
+            if (!propName || UNSAFE_KEYS.has(propName)) continue;
+            const value = propValue(propElement);
+            if (value) props[propName] = clip(value, cut, "microdata");
+          }
+          result.microdata.push({
+            type: element.getAttribute("itemtype") || "Unknown",
+            properties: props,
+          });
+        } catch (itemError) {
+          logger.warn(`Error processing microdata item #${index + 1}:`, itemError);
+          result.microdata.push({
+            type: "Error",
+            properties: {
+              __error: `Failed to process microdata item: ${itemError instanceof Error ? itemError.message : String(itemError)}`,
+            },
+          });
+        }
+      });
+    } catch (microdataError) {
+      logger.error("Error extracting microdata:", microdataError);
+    }
+
+    return result.jsonLd.length > 0 || result.microdata.length > 0 ? result : undefined;
+  } catch (error) {
+    logger.error("Error extracting structured data:", error);
+    return {
+      jsonLd: [
+        {
+          __error: "Failed to extract structured data",
+          __errorMessage: error instanceof Error ? error.message : String(error),
+          __timestamp: new Date().toISOString(),
+        },
+      ],
       microdata: [],
     };
-
-    // Extract JSON-LD
-    try {
-      const jsonLdScripts = document.querySelectorAll('script[type="application/ld+json"]');
-      if (jsonLdScripts && jsonLdScripts.length > 0) {
-        jsonLdScripts.forEach((script, index) => {
-          try {
-            const content = script.textContent;
-            if (content) {
-              const parsed = JSON.parse(content);
-              result.jsonLd.push(parsed);
-            }
-          } catch (err) {
-            logger.warn(`Failed to parse JSON-LD script #${index + 1}:`, err);
-            // Add partial data with error information for debugging
-            result.jsonLd.push({
-              __error: "Failed to parse JSON-LD",
-              __errorMessage: err instanceof Error ? err.message : String(err),
-              __rawContent: script.textContent?.substring(0, 150) + (script.textContent && script.textContent.length > 150 ? '...' : '')
-            });
-          }
-        });
-      }
-    } catch (jsonLdError) {
-      logger.error('Error extracting JSON-LD data:', jsonLdError);
-    }
-
-    // Basic microdata extraction
-    try {
-      // This is a simplified implementation - a full implementation would be more complex
-      const microdataElements = document.querySelectorAll('[itemscope]');
-      if (microdataElements && microdataElements.length > 0) {
-        microdataElements.forEach((element, index) => {
-          try {
-            const itemtype = element.getAttribute('itemtype');
-            const props: Record<string, string> = {};
-            
-            const propElements = element.querySelectorAll('[itemprop]');
-            if (propElements && propElements.length > 0) {
-              propElements.forEach(propElement => {
-                try {
-                  const propName = propElement.getAttribute('itemprop');
-                  if (!propName) return;
-                  
-                  // Extract value based on element type
-                  let propValue: string | null = null;
-                  if (propElement.hasAttribute('content')) {
-                    propValue = propElement.getAttribute('content');
-                  } else if (propElement.tagName === 'META') {
-                    propValue = propElement.getAttribute('content');
-                  } else if (propElement.tagName === 'IMG') {
-                    propValue = propElement.getAttribute('src');
-                  } else if (propElement.tagName === 'A') {
-                    propValue = propElement.getAttribute('href');
-                  } else if (propElement.tagName === 'TIME') {
-                    propValue = propElement.getAttribute('datetime');
-                  } else {
-                    propValue = propElement.textContent;
-                  }
-                  
-                  if (propValue) {
-                    props[propName] = propValue;
-                  }
-                } catch (propError) {
-                  logger.warn(`Error extracting microdata property in item #${index + 1}:`, propError);
-                  props[`__error_${Date.now()}`] = `Failed to extract property: ${propError instanceof Error ? propError.message : String(propError)}`;
-                }
-              });
-            }
-            
-            result.microdata.push({
-              type: itemtype || 'Unknown',
-              properties: props
-            });
-          } catch (itemError) {
-            logger.warn(`Error processing microdata item #${index + 1}:`, itemError);
-            result.microdata.push({
-              type: 'Error',
-              properties: {
-                __error: `Failed to process microdata item: ${itemError instanceof Error ? itemError.message : String(itemError)}`
-              }
-            });
-          }
-        });
-      }
-    } catch (microdataError) {
-      logger.error('Error extracting microdata:', microdataError);
-    }
-
-    // Only return if we found some structured data
-    if (result.jsonLd.length > 0 || result.microdata.length > 0) {
-      return result;
-    }
-    
-    return undefined;
-  } catch (error) {
-    logger.error('Error extracting structured data:', error);
-    // Return partial data with error information
-    return {
-      jsonLd: [{
-        __error: "Failed to extract structured data",
-        __errorMessage: error instanceof Error ? error.message : String(error),
-        __timestamp: new Date().toISOString()
-      }],
-      microdata: []
-    };
   }
-}
-
-/**
- * Helper to get meta tag content by name
- */
-function getMetaContent(name: string): string | undefined {
-  const meta = document.querySelector(`meta[name="${name}"]`);
-  return meta ? meta.getAttribute("content") || undefined : undefined;
-}
-
-/**
- * Helper to get meta tag content by property
- */
-function getMetaProperty(property: string): string | undefined {
-  const meta = document.querySelector(`meta[property="${property}"]`);
-  return meta ? meta.getAttribute("content") || undefined : undefined;
-}
-
-/**
- * Helper to get meta tag content by name (specifically for Twitter)
- */
-function getMetaName(name: string): string | undefined {
-  const meta = document.querySelector(`meta[name="${name}"]`);
-  return meta ? meta.getAttribute("content") || undefined : undefined;
 }

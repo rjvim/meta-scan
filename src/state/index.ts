@@ -1,6 +1,7 @@
 // src/state/index.ts
 import type { MetaScanUIState } from "../types";
 import { logger } from "../utils/logger";
+import { parseStoredState } from "./validate";
 
 const STORAGE_KEY = "meta-scan-ui-state";
 
@@ -18,7 +19,7 @@ class StateManager {
   private listeners: ((state: MetaScanUIState) => void)[] = [];
 
   constructor() {
-    this.state = this.loadState() || defaultState;
+    this.state = this.loadState() || { ...defaultState };
   }
 
   private loadState(): MetaScanUIState | null {
@@ -26,7 +27,7 @@ class StateManager {
 
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : null;
+      return stored ? parseStoredState(stored, defaultState) : null;
     } catch (err) {
       logger.error("Failed to load state:", err);
       return null;

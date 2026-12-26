@@ -8,6 +8,7 @@ import { logger } from "./utils/logger";
 import { extractMetadata } from "./core";
 import { stateManager } from "./state";
 import { initTapDetector } from "./utils/tap-detector";
+import { csvCell, cellText } from "./utils/csv";
 
 // Default options
 const defaultOptions: MetaScanOptions = {
@@ -103,9 +104,10 @@ export function exportData(format: "json" | "csv" | "text"): string {
     // Simple CSV conversion for demonstration
     let csv = "Category,Key,Value\n";
     for (const [category, values] of Object.entries(data)) {
+      if (values === null || typeof values !== "object") continue;
       for (const [key, value] of Object.entries(values)) {
         if (value) {
-          csv += `${category},${key},"${String(value).replace(/"/g, '""')}"\n`;
+          csv += `${csvCell(category)},${csvCell(key)},${csvCell(value)}\n`;
         }
       }
     }
@@ -114,10 +116,11 @@ export function exportData(format: "json" | "csv" | "text"): string {
     // Plain text format
     let text = "MetaScan Metadata Report\n\n";
     for (const [category, values] of Object.entries(data)) {
+      if (values === null || typeof values !== "object") continue;
       text += `== ${category.toUpperCase()} ==\n`;
       for (const [key, value] of Object.entries(values)) {
         if (value) {
-          text += `${key}: ${value}\n`;
+          text += `${key}: ${cellText(value)}\n`;
         }
       }
       text += "\n";

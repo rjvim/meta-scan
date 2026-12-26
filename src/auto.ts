@@ -3,7 +3,8 @@
  */
 import { MetaScan, init, enableOrDisable } from "./index";
 import { renderUI } from "./ui";
-import type { MetaScanOptions, Corner } from "./types";
+import type { MetaScanOptions } from "./types";
+import { parseCorner, parseTheme } from "./state/validate";
 import { logger } from "./utils/logger";
 import { stateManager } from "./state";
 
@@ -51,8 +52,9 @@ if (typeof window !== "undefined") {
       logger.info("Creating initial options object", options);
 
       // Parse other data attributes
-      if (scriptTag.dataset.position) {
-        options.position = scriptTag.dataset.position as Corner;
+      const position = parseCorner(scriptTag.dataset.position);
+      if (position) {
+        options.position = position;
         logger.info(`Setting position to ${options.position}`);
       }
 
@@ -61,8 +63,9 @@ if (typeof window !== "undefined") {
         logger.info("Auto-update enabled");
       }
 
-      if (scriptTag.dataset.theme) {
-        options.theme = scriptTag.dataset.theme as any;
+      const theme = parseTheme(scriptTag.dataset.theme);
+      if (theme) {
+        options.theme = theme;
         logger.info(`Setting theme to ${options.theme}`);
       }
 
