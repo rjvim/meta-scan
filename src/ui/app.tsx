@@ -7,8 +7,10 @@ import { MenuIcon, CloseIcon } from "./icons";
 import { logger } from "../utils/logger";
 import MetadataLayout from "./MetadataLayout";
 import { stateManager } from "../state";
-// import { version } from "../../package.json";
-const version = (window as any).META_SCAN_VERSION || "0.0.0";
+import { version } from "./version";
+import { ErrorBoundary } from "./error-boundary";
+import { onTrusted } from "./events";
+import { addDocListener, removeDocListener } from "../utils/safe-dom";
 import "./animations.css";
 
 export function App({ initialMetadata }: { initialMetadata: MetadataResult }) {
@@ -53,22 +55,9 @@ export function App({ initialMetadata }: { initialMetadata: MetadataResult }) {
 
   const toggleTheme = () => {
     const nextTheme = theme === "dark" ? "light" : "dark";
-    // Use View Transitions API if available
-    if ("startViewTransition" in document) {
-      // @ts-ignore - TypeScript might not recognize startViewTransition
-      document.startViewTransition(() => {
-        requestAnimationFrame(() => {
-          setUiState((prev) => ({ ...prev, theme: nextTheme }));
-          setTheme(nextTheme);
-          stateManager.updateState({ theme: nextTheme });
-        });
-      });
-    } else {
-      // Fallback for browsers without View Transitions API
-      setUiState((prev) => ({ ...prev, theme: nextTheme }));
-      setTheme(nextTheme);
-      stateManager.updateState({ theme: nextTheme });
-    }
+    setUiState((prev) => ({ ...prev, theme: nextTheme }));
+    setTheme(nextTheme);
+    stateManager.updateState({ theme: nextTheme });
   };
 
   const panelRef = useRef<HTMLDivElement>(null);
@@ -120,9 +109,9 @@ export function App({ initialMetadata }: { initialMetadata: MetadataResult }) {
       }
     };
 
-    document.addEventListener("click", handleClickOutside);
+    addDocListener(document, "click", handleClickOutside);
     return () => {
-      document.removeEventListener("click", handleClickOutside);
+      removeDocListener(document, "click", handleClickOutside);
     };
   }, [showSettingsMenu]);
 
@@ -140,9 +129,9 @@ export function App({ initialMetadata }: { initialMetadata: MetadataResult }) {
       }
     };
 
-    document.addEventListener("click", handleClickOutside);
+    addDocListener(document, "click", handleClickOutside);
     return () => {
-      document.removeEventListener("click", handleClickOutside);
+      removeDocListener(document, "click", handleClickOutside);
     };
   }, [showPositionMenu]);
 
@@ -253,6 +242,7 @@ export function App({ initialMetadata }: { initialMetadata: MetadataResult }) {
             style={{ "--panel-origin": getPanelOrigin() } as any}
           >
             {loading && <LoadingIndicator />}
+            <ErrorBoundary resetKey={metadata}>
             <MetadataLayout
               metadata={metadata}
               refreshMetadata={refreshMetadata}
@@ -266,12 +256,13 @@ export function App({ initialMetadata }: { initialMetadata: MetadataResult }) {
               uiState={uiState}
               version={version}
             />
+            </ErrorBoundary>
           </div>
         )}
 
         {/* Toggle button */}
         <button
-          onClick={togglePanel}
+          onClick={onTrusted(togglePanel)}
           className={cn(
             "w-8 h-8 flex items-center justify-center rounded-full",
             "shadow-lg toggle-button",

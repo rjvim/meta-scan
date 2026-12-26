@@ -1,20 +1,56 @@
 {
   "name": "meta-scan",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "A lightweight, client-side JavaScript tool for extracting and visualizing webpage metadata",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
   "browser": "dist/auto.global.js",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./core": {
+      "import": {
+        "types": "./dist/core.d.mts",
+        "default": "./dist/core.mjs"
+      },
+      "require": {
+        "types": "./dist/core.d.ts",
+        "default": "./dist/core.js"
+      }
+    },
+    "./auto": {
+      "import": {
+        "types": "./dist/auto.d.mts",
+        "default": "./dist/auto.mjs"
+      },
+      "require": {
+        "types": "./dist/auto.d.ts",
+        "default": "./dist/auto.js"
+      }
+    },
+    "./dist/*": "./dist/*",
+    "./package.json": "./package.json"
+  },
   "scripts": {
-    "dev": "npm-run-all --parallel dev:css dev:tsup serve",
+    "dev": "npm-run-all --parallel dev:css dev:build serve",
     "dev:css": "postcss ./src/ui/styles.css -o ./src/ui/styles.processed.css --watch",
-    "dev:tsup": "NODE_ENV=development tsup --watch",
-    "build": "npm run build:css && NODE_ENV=production tsup",
+    "dev:build": "NODE_ENV=development tsdown --watch",
+    "build": "npm run build:css && NODE_ENV=production tsdown",
     "build:css": "postcss ./src/ui/styles.css -o ./src/ui/styles.processed.css",
-    "test": "echo \"No tests yet\"",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "check:readme": "node scripts/check-readme.mjs",
     "serve": "serve",
-    "canary": "pnpm run build && npx auto canary --force"
+    "prepare": "npm run build"
   },
   "files": [
     "dist",
@@ -28,28 +64,30 @@
     "extraction",
     "visualization"
   ],
-  "author": "Your Name",
+  "author": "Rajiv Seelam",
   "license": "MIT",
   "devDependencies": {
-    "@auto-it/all-contributors": "^11.3.0",
-    "@auto-it/conventional-commits": "^11.3.0",
-    "@auto-it/npm": "^11.3.0",
-    "@auto-it/omit-commits": "^11.3.0",
-    "@auto-it/omit-release-notes": "^11.3.0",
-    "@auto-it/released": "^11.3.0",
-    "auto": "^11.3.0",
-    "autoprefixer": "^10.4.16",
+    "@types/node": "^26.6.12",
+    "autoprefixer": "^10.7.1",
     "clsx": "^2.1.1",
+    "happy-dom": "^21.0.4",
+    "linkedom": "0.18.15",
     "npm-run-all": "^4.1.5",
-    "postcss": "^8.4.31",
-    "postcss-cli": "^10.1.0",
-    "tailwind-merge": "^3.0.2",
-    "tailwindcss": "^3.3.5",
-    "tsup": "^7.2.0",
-    "typescript": "^5.2.2"
+    "postcss": "^8.5.35",
+    "postcss-cli": "^12.0.0",
+    "serve": "^14.2.8",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^3.4.19",
+    "tsdown": "^0.23.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "preact": "^10.19.2",
-    "serve": "^14.2.4"
+    "preact": "11.3.0"
+  },
+  "packageManager": "pnpm@12.31.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rjvim/meta-scan.git"
   }
 }

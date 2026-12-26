@@ -1,114 +1,123 @@
 name: Release
 
-on: [push]
+# Manual only. Runs on main in rjvim/meta-scan and publishes the version in package.json.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: build and check, do not publish"
+        type: boolean
+        default: true
+
+permissions: {}
 
 concurrency:
-  group: all-release
-  cancel-in-progress: true
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  check-release:
+  build:
+    name: Build
+    if: github.repository == 'rjvim/meta-scan' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    if: ${{ !contains(github.event.head_commit.message, 'ci skip') && !contains(github.event.head_commit.message, 'skip ci') }}
-    outputs:
-      should_release: ${{ steps.check.outputs.should_release }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v2
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Use Node.js 22.x
-        uses: actions/setup-node@v1
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22.x
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: 10.6.2
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Cache node modules
-        uses: actions/cache@v4
-        with:
-          path: node_modules
-          key: pnpm-deps-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-deps-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Check for version bump
-        id: check
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Read version
         run: |
-          echo "Node.js version: $(node -v)"
-          echo "npm version: $(npm -v)"
-          OUTPUT=$(npx auto shipit --dry-run 2>&1 | sed -r "s/\x1B\[([0-9]{1,3}(;[0-9]{1,2})?)?[mGK]//g")
-          echo "Cleaned Output:"
-          echo "$OUTPUT"
+          echo "META_SCAN_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
 
-          if echo "$OUTPUT" | grep -q "Calculated version bump: none"; then
-            echo "should_release=false" >> $GITHUB_OUTPUT
-            echo "No version bump needed"
+      - name: Stop if this version is already on npm
+        run: |
+          # Only a 404 means "not published". Any other failure (network, registry) stops the run.
+          if out=$(npm view "meta-scan@${META_SCAN_VERSION}" version 2>&1); then
+            echo "::error::meta-scan@${META_SCAN_VERSION} is already on npm. Bump the version in package.json and run again."
+            exit 1
+          fi
+          if printf '%s' "$out" | grep -q 'E404'; then
+            echo "meta-scan@${META_SCAN_VERSION} is not on npm yet."
           else
-            echo "should_release=true" >> $GITHUB_OUTPUT
-            echo "Version bump needed"
+            echo "::error::Could not tell whether meta-scan@${META_SCAN_VERSION} is on npm:"
+            printf '%s\n' "$out"
+            exit 1
           fi
 
-  release:
-    needs: check-release
-    if: needs.check-release.outputs.should_release == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v2
+      - name: Type check
+        run: pnpm run type-check
 
-      - name: Prepare repository
-        run: git fetch --unshallow --tags
-
-      - name: Use Node.js 22.x
-        uses: actions/setup-node@v1
-        with:
-          node-version: 22.x
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v2
-        with:
-          version: 10.6.2
-
-      - name: Cache node modules
-        uses: actions/cache@v4
-        with:
-          path: node_modules
-          key: pnpm-deps-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-deps-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Configure Git
-        run: |
-          git config --global user.name "GitHub Actions"
-          git config --global user.email "actions@github.com"
-
-      - name: Version
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          node inject-version.js
+      - name: Test
+        run: pnpm run test
 
       - name: Build
-        run: |
-          echo "Using META_SCAN_VERSION: $META_SCAN_VERSION"
-          pnpm run build
+        run: pnpm run build
 
-      - name: Create Release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Check README matches the built file
+        run: pnpm run check:readme
+
+      - name: Pack
         run: |
-          npx auto shipit
+          mkdir pkg
+          npm pack --ignore-scripts --pack-destination pkg
+
+      - name: Upload tarball
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: meta-scan-tarball
+          path: pkg/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish
+    needs: build
+    if: inputs.dry_run != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      contents: none
+      id-token: write
+    steps:
+      # Node only; trusted publishing needs npm 11.5.1 or newer. Nothing is checked out or installed.
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Check npm supports trusted publishing
+        run: |
+          node -e '
+            const v = process.argv[1].split(".").map(Number);
+            const ok = v[0] > 11 || (v[0] === 11 && (v[1] > 5 || (v[1] === 5 && v[2] >= 1)));
+            if (!ok) { console.error("npm " + process.argv[1] + " is older than 11.5.1"); process.exit(1); }
+          ' "$(npm --version)"
+
+      - name: Download tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: meta-scan-tarball
+          path: pkg
+
+      - name: Publish
+        run: npm publish pkg/*.tgz --provenance --access public --ignore-scripts

@@ -1,6 +1,7 @@
-import { h, JSX } from "preact";
+import type { JSX } from "preact";
 import { useState, useEffect } from "preact/hooks";
 import { cn } from "../../utils/cn";
+import { createElement, getBody } from "../../utils/safe-dom";
 
 interface ToastProps {
   message: string;
@@ -56,21 +57,21 @@ let currentToast: any = null;
 export function showToast(message: string, type: "info" | "success" | "error" = "info", duration = 3000) {
   // Create container if it doesn't exist
   if (!toastContainer) {
-    toastContainer = document.createElement("div");
+    toastContainer = createElement(document, "div") as HTMLDivElement;
     toastContainer.id = "meta-scan-toast-container";
-    document.body.appendChild(toastContainer);
+    getBody(document)?.appendChild(toastContainer);
   }
 
   // Clear any existing toast
   if (currentToast) {
-    document.body.removeChild(toastContainer);
-    toastContainer = document.createElement("div");
+    getBody(document)?.removeChild(toastContainer);
+    toastContainer = createElement(document, "div") as HTMLDivElement;
     toastContainer.id = "meta-scan-toast-container";
-    document.body.appendChild(toastContainer);
+    getBody(document)?.appendChild(toastContainer);
   }
 
   // Create a simple toast element
-  const toast = document.createElement("div");
+  const toast = createElement(document, "div");
   toast.className = `fixed z-50 bottom-4 left-1/2 transform -translate-x-1/2 
                      px-4 py-2 rounded-lg shadow-lg text-white text-sm
                      transition-all duration-300 opacity-90

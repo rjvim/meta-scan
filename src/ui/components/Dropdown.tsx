@@ -1,11 +1,11 @@
-import { JSX } from "preact";
+import type { JSX, CSSProperties } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 interface DropdownProps {
   show: boolean;
   children: JSX.Element | JSX.Element[];
   className?: string;
-  style?: JSX.CSSProperties;
+  style?: CSSProperties;
 }
 
 export const Dropdown = ({ show, children, className = "", style = {} }: DropdownProps) => {

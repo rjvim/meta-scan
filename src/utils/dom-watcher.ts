@@ -4,6 +4,12 @@
  */
 import { debounce } from "./index";
 import { logger } from "./logger";
+import {
+  addDocListener,
+  getHead,
+  getVisibilityState,
+  removeDocListener,
+} from "./safe-dom";
 
 type MetadataChangeCallback = (isReload: boolean) => void;
 
@@ -22,21 +28,11 @@ export function initDOMWatcher(callback: MetadataChangeCallback): void {
   changeCallback = callback;
 
   // Set up page visibility change detection
-  document.addEventListener("visibilitychange", handleVisibilityChange);
+  addDocListener(document, "visibilitychange", handleVisibilityChange);
 
   // Handle page reloads and navigation
-  window.addEventListener("beforeunload", () => {
-    // Clean up before page unload
-    if (observer) {
-      observer.disconnect();
-      observer = null;
-    }
-  });
-
-  window.addEventListener("load", () => {
-    // Page fully loaded - treat as reload
-    if (changeCallback) changeCallback(true);
-  });
+  window.addEventListener("beforeunload", handleBeforeUnload);
+  window.addEventListener("load", handleLoad);
 
   // Set up mutation observer for DOM changes
   setupMutationObserver();
@@ -102,7 +98,7 @@ export function startObserving(): void {
   if (!observer || isObserving) return;
 
   // Focus on head element and its contents
-  const headElement = document.head;
+  const headElement = getHead(document);
 
   if (headElement) {
     observer.observe(headElement, {
@@ -129,10 +125,27 @@ export function stopObserving(): void {
 }
 
 /**
+ * Clean up before page unload
+ */
+function handleBeforeUnload(): void {
+  if (observer) {
+    observer.disconnect();
+    observer = null;
+  }
+}
+
+/**
+ * Page fully loaded - treat as reload
+ */
+function handleLoad(): void {
+  if (changeCallback) changeCallback(true);
+}
+
+/**
  * Handle visibility change events (tab focus/blur)
  */
 function handleVisibilityChange(): void {
-  if (document.visibilityState === "visible") {
+  if (getVisibilityState(document) === "visible") {
     // Page became visible again (tab focus) - check for changes
     if (changeCallback) changeCallback(true);
   }
@@ -147,7 +160,9 @@ export function cleanup(): void {
     observer = null;
   }
 
-  document.removeEventListener("visibilitychange", handleVisibilityChange);
+  removeDocListener(document, "visibilitychange", handleVisibilityChange);
+  window.removeEventListener("beforeunload", handleBeforeUnload);
+  window.removeEventListener("load", handleLoad);
   isObserving = false;
   changeCallback = null;
 }

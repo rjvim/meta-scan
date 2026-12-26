@@ -1,11 +1,11 @@
 # MetaScan: Lightweight Webpage Metadata Extraction Tool
 
-MetaScan is a lightweight (31.2 kB) client-side JavaScript tool that extracts and visualizes metadata from any webpage via a simple script tag. It provides an intuitive UI with standardized metadata formatting to analyze and offer insights into basic meta tags, Open Graph, Twitter Cards, technical metadata, and structured data.
+MetaScan is a lightweight (about 39.4 kB gzipped) client-side JavaScript tool that extracts and visualizes metadata from any webpage via a simple script tag. It provides an intuitive UI with standardized metadata formatting to analyze and offer insights into basic meta tags, Open Graph, Twitter Cards, technical metadata, and structured data.
 
 ## Why Choose MetaScan?
 
 ✨ **Immediate Visibility** - Get instant access to all webpage metadata without leaving your site  
-⚡ **Fast Performance** - Minimal footprint (31.2 kB) with zero dependencies  
+⚡ **Fast Performance** - Small footprint (about 39.4 kB gzipped, 147.5 kB raw) with no dependencies to load: Preact is bundled into the one script file  
 🛠️ **Developer Friendly** - Perfect for debugging, testing, and validating metadata implementations  
 🔄 **SEO Insights** - Identify and fix metadata issues that impact search rankings  
 🌗 **Clean UI** - Modern interface with dark/light mode  
@@ -14,7 +14,7 @@ MetaScan is a lightweight (31.2 kB) client-side JavaScript tool that extracts an
 
 ## Features
 
-- 🚀 Zero-dependency with minimal footprint
+- 🚀 One script file with nothing else to load, small footprint
 - 🔌 Simple installation with a single script tag
 - 🔍 Comprehensive metadata extraction with standardized keys and missing tag detection
 - 🚨 Visual indicator for missing critical metadata with count badge
@@ -64,14 +64,17 @@ MetaScan is designed to serve the needs of various professionals working with we
 
 ## Installation
 
-Add the script tag to your HTML using unpkg or jsdelivr:
+MetaScan is a tool for development and review. Use it on development, staging and preview pages, not on production pages for your visitors.
+
+Add the script tag to your HTML. Use `https://`, an exact version, and the `integrity` hash, so the browser refuses a file that is not the one you reviewed. The snippets below are for version 0.16.0.
 
 ### Using jsdelivr
 
 ```html
 <script
   crossorigin="anonymous"
-  src="//cdn.jsdelivr.net/npm/meta-scan@<latest-version>/dist/auto.global.js"
+  src="https://cdn.jsdelivr.net/npm/meta-scan@0.16.0/dist/auto.global.js"
+  integrity="sha384-Y0bIm/M6txrhy3Qs+DR+OH1A1rG1fHabpUAmSqAlBK5S/+UBuqj677V6A9hdI/ja"
   data-auto-enable="true"
 ></script>
 ```
@@ -81,9 +84,48 @@ Add the script tag to your HTML using unpkg or jsdelivr:
 ```html
 <script
   crossorigin="anonymous"
-  src="//unpkg.com/meta-scan/dist/auto.global.js"
+  src="https://unpkg.com/meta-scan@0.16.0/dist/auto.global.js"
+  integrity="sha384-Y0bIm/M6txrhy3Qs+DR+OH1A1rG1fHabpUAmSqAlBK5S/+UBuqj677V6A9hdI/ja"
   data-auto-enable="true"
 ></script>
+```
+
+Never leave out the version. A snippet without it loads whatever version is newest on the day.
+
+### Releases and upgrades
+
+Releases are manual: a maintainer starts the release job, and nothing is published by itself. To upgrade, change the version in the URL and the hash together. To get the hash for another version, download the file from npm and hash that file:
+
+```sh
+npm pack meta-scan@0.16.0
+tar xzf meta-scan-0.16.0.tgz
+echo "sha384-$(openssl dgst -sha384 -binary package/dist/auto.global.js | openssl base64 -A)"
+```
+
+Change `0.16.0` to the version you want. The jsdelivr and unpkg files are the same bytes as the npm file, so the same hash works for both.
+
+### Self-hosting
+
+You can copy `auto.global.js` to your own server under any name. The script reads its options from its own tag, so `data-auto-enable="false"` works without the name containing "meta-scan". If your loader runs the script in a way that has no script tag of its own (a module, a dynamic loader), call `MetaScan` from your code instead; only `data-auto-enable="false"` is then read from a tag whose address looks like MetaScan's, and the other data attributes are ignored.
+
+### Importing the package
+
+`import "meta-scan"` gives you the functions (`MetaScan`, `init`, `enableOrDisable`, `getMetadata`) and does not start the panel. `import "meta-scan/auto"` starts it by itself, like the script tag does.
+
+### Limits
+
+The panel lives in a closed shadow root. That does not protect a script-tag install from a page that patches `Element.prototype.attachShadow` before MetaScan loads: such a page can still reach the root. Use MetaScan on pages you control.
+
+### Using it on a server
+
+The package has a `meta-scan/core` entry that extracts metadata from any DOM `Document`, such as one parsed by `linkedom`. It does not load Preact, CSS or `window`:
+
+```js
+import { parseHTML } from "linkedom";
+import { extractMetadata } from "meta-scan/core";
+
+const { document } = parseHTML(html);
+const metadata = extractMetadata(document);
 ```
 
 ### Configuration Options
@@ -93,7 +135,8 @@ You can control whether MetaScan is enabled on page load with the `data-auto-ena
 ```html
 <script
   crossorigin="anonymous"
-  src="//cdn.jsdelivr.net/npm/meta-scan@<latest-version>/dist/auto.global.js"
+  src="https://cdn.jsdelivr.net/npm/meta-scan@0.16.0/dist/auto.global.js"
+  integrity="sha384-Y0bIm/M6txrhy3Qs+DR+OH1A1rG1fHabpUAmSqAlBK5S/+UBuqj677V6A9hdI/ja"
   data-auto-enable="false"
 ></script>
 ```
@@ -132,7 +175,8 @@ The 5-tap feature allows users to toggle MetaScan visibility by tapping 5 times 
 ```html
 <script
   crossorigin="anonymous"
-  src="//cdn.jsdelivr.net/npm/meta-scan@<latest-version>/dist/auto.global.js"
+  src="https://cdn.jsdelivr.net/npm/meta-scan@0.16.0/dist/auto.global.js"
+  integrity="sha384-Y0bIm/M6txrhy3Qs+DR+OH1A1rG1fHabpUAmSqAlBK5S/+UBuqj677V6A9hdI/ja"
   data-enable-tap-feature="true"
 ></script>
 ```
