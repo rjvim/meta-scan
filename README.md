@@ -377,6 +377,8 @@ Build and load it unpacked:
 
 On pages where Chrome allows no scripts (`chrome://`, the Web Store, the PDF viewer) the icon shows the badge "n/a" and a title that says so.
 
+If the site has its own MetaScan panel, the extension hides it while its own panel is on the page and shows it again when you close with the toolbar icon.
+
 Permissions, and nothing else is requested:
 
 | Permission | Used for |

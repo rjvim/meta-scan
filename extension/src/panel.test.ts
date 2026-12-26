@@ -3,6 +3,9 @@ import { STORAGE_KEY } from "~/state/storage";
 
 const store: Record<string, unknown> = {};
 const flush = () => new Promise((r) => setTimeout(r, 20));
+const world = globalThis as unknown as Record<string, unknown>;
+const shown = () =>
+  [...document.querySelectorAll<HTMLElement>("#meta-scan-root")].filter((el) => el.style.display !== "none");
 const hosts = () => document.querySelectorAll("#meta-scan-root").length;
 
 /** One injection of panel.js into the page. */
@@ -27,7 +30,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   // close whatever is left
-  if (hosts()) await inject();
+  if (world.__metaScanExtension) await inject();
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
 });
@@ -52,13 +55,47 @@ describe("panel injection", () => {
     expect(hosts()).toBe(0);
   });
 
-  it("replaces a panel left by the script tag or by a reloaded extension", async () => {
-    const stale = document.createElement("div");
-    stale.id = "meta-scan-root";
-    document.body.appendChild(stale);
+  it("hides the site's own panel and shows it again on close", async () => {
+    const site = document.createElement("div");
+    site.id = "meta-scan-root";
+    site.style.display = "flex";
+    document.body.appendChild(site);
     await inject();
+    expect(hosts()).toBe(2);
+    expect(shown()).toHaveLength(1);
+    expect(shown()[0]).not.toBe(site);
+    await inject();
+    expect(shown()).toEqual([site]);
+    expect(site.style.display).toBe("flex");
+    expect(site.attributes).toHaveLength(2); // id and style, nothing of ours
+  });
+
+  it("leaves a site panel hidden that the site itself had hidden", async () => {
+    const site = document.createElement("div");
+    site.id = "meta-scan-root";
+    site.style.display = "none";
+    document.body.appendChild(site);
+    await inject();
+    await inject();
+    expect(site.isConnected).toBe(true);
+    expect(site.style.display).toBe("none");
+  });
+
+  it("removes the panel of a reloaded extension and still brings the site's panel back", async () => {
+    const site = document.createElement("div");
+    site.id = "meta-scan-root";
+    document.body.appendChild(site);
+    await inject();
+    const old = shown()[0];
+    // A reloaded extension gets a new isolated world: no marker, the DOM stays.
+    delete world.__metaScanExtension;
+    await inject();
+    expect(old.isConnected).toBe(false);
+    expect(shown()).toHaveLength(1);
+    expect(shown()[0]).not.toBe(site);
+    await inject();
+    expect(shown()).toEqual([site]);
     expect(hosts()).toBe(1);
-    expect(document.querySelector("#meta-scan-root")).not.toBe(stale);
   });
 
   it("saves state to chrome.storage.local and never to localStorage", async () => {

@@ -7,6 +7,7 @@
 import { stateManager } from "~/state";
 import { renderUI, unmountUI } from "~/ui";
 import { queryAll } from "~/utils/safe-dom";
+import { getHost } from "~/utils/shadow-dom";
 import { createChromeStoragePort } from "./storage";
 
 // The page's script tag panel and the panel of a reloaded extension use this
@@ -14,20 +15,49 @@ import { createChromeStoragePort } from "./storage";
 // cannot reach.
 const HOST_ID = "meta-scan-root";
 const MARKER = "__metaScanExtension";
+// On the extension's own host: a new run can tell a leftover from the site's panel.
+const OWN_ATTR = "data-meta-scan-extension";
+// On a site panel that is hidden: its inline display from before. It stays on
+// the element, so the panel can come back after the extension was reloaded.
+const HIDDEN_ATTR = "data-meta-scan-display";
 
 interface Marker {
   close(): void;
 }
 const world = globalThis as unknown as Record<string, Marker | undefined>;
 
-function removeForeignPanels(): void {
-  queryAll(document, `#${HOST_ID}`).forEach((el) => el.remove());
+/** Removes leftovers of this extension and hides the site's own panels. */
+function clearTheWay(): HTMLElement[] {
+  const hidden: HTMLElement[] = [];
+  for (const el of queryAll(document, `#${HOST_ID}`) as HTMLElement[]) {
+    if (el.hasAttribute(OWN_ATTR)) {
+      el.remove();
+      continue;
+    }
+    if (!el.hasAttribute(HIDDEN_ATTR)) {
+      el.setAttribute(HIDDEN_ATTR, el.style.getPropertyValue("display"));
+    }
+    el.style.setProperty("display", "none", "important");
+    hidden.push(el);
+  }
+  return hidden;
+}
+
+function showAgain(hidden: HTMLElement[]): void {
+  for (const el of hidden) {
+    el.style.removeProperty("display");
+    el.style.setProperty("display", el.getAttribute(HIDDEN_ATTR) ?? "");
+    el.removeAttribute(HIDDEN_ATTR);
+  }
 }
 
 async function open(): Promise<void> {
+  let hidden: HTMLElement[] = [];
   const marker: Marker = {
     close() {
       unmountUI();
+      showAgain(hidden);
+      hidden = [];
       delete world[MARKER];
     },
   };
@@ -36,12 +66,13 @@ async function open(): Promise<void> {
   try {
     const port = await createChromeStoragePort();
     if (world[MARKER] !== marker) return; // closed while loading
-    removeForeignPanels();
+    hidden = clearTheWay();
     stateManager.setStorage(port);
     stateManager.updateState({ isOpen: true });
     renderUI();
+    getHost()?.setAttribute(OWN_ATTR, "");
   } catch (err) {
-    delete world[MARKER];
+    marker.close();
     throw err;
   }
 }
