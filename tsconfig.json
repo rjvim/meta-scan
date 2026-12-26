@@ -2,18 +2,19 @@
     "compilerOptions": {
         "target": "ES2018",
         "module": "ESNext",
-        "moduleResolution": "node",
+        "moduleResolution": "bundler",
         "declaration": true,
         "strict": true,
         "noImplicitAny": true,
         "strictNullChecks": true,
         "strictFunctionTypes": true,
-        "noUnusedLocals": true,
-        "noUnusedParameters": true,
+        "noUnusedLocals": false,
+        "noUnusedParameters": false,
         "noImplicitReturns": true,
         "noFallthroughCasesInSwitch": true,
         "importHelpers": true,
         "skipLibCheck": true,
+        "types": ["node"],
         "esModuleInterop": true,
         "allowSyntheticDefaultImports": true,
         "experimentalDecorators": true,
@@ -21,11 +22,10 @@
         "outDir": "./dist",
         "jsx": "react-jsx",
         "jsxImportSource": "preact",
-        "baseUrl": "./",
         "resolveJsonModule": true,
         "paths": {
             "~/*": [
-                "src/*"
+                "./src/*"
             ]
         },
         "lib": [

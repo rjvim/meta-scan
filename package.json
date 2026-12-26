@@ -7,14 +7,14 @@
   "types": "dist/index.d.ts",
   "browser": "dist/auto.global.js",
   "scripts": {
-    "dev": "npm-run-all --parallel dev:css dev:tsup serve",
+    "dev": "npm-run-all --parallel dev:css dev:build serve",
     "dev:css": "postcss ./src/ui/styles.css -o ./src/ui/styles.processed.css --watch",
-    "dev:tsup": "NODE_ENV=development tsup --watch",
-    "build": "npm run build:css && NODE_ENV=production tsup",
+    "dev:build": "NODE_ENV=development tsdown --watch",
+    "build": "pnpm run build:css && NODE_ENV=production tsdown",
     "build:css": "postcss ./src/ui/styles.css -o ./src/ui/styles.processed.css",
-    "test": "echo \"No tests yet\"",
-    "serve": "serve",
-    "canary": "pnpm run build && npx auto canary --force"
+    "type-check": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "serve": "serve"
   },
   "files": [
     "dist",
@@ -31,25 +31,26 @@
   "author": "Your Name",
   "license": "MIT",
   "devDependencies": {
-    "@auto-it/all-contributors": "^11.3.0",
-    "@auto-it/conventional-commits": "^11.3.0",
-    "@auto-it/npm": "^11.3.0",
-    "@auto-it/omit-commits": "^11.3.0",
-    "@auto-it/omit-release-notes": "^11.3.0",
-    "@auto-it/released": "^11.3.0",
-    "auto": "^11.3.0",
-    "autoprefixer": "^10.4.16",
+    "@types/node": "^26.6.12",
+    "autoprefixer": "^10.7.1",
     "clsx": "^2.1.1",
+    "happy-dom": "^21.0.4",
     "npm-run-all": "^4.1.5",
-    "postcss": "^8.4.31",
-    "postcss-cli": "^10.1.0",
-    "tailwind-merge": "^3.0.2",
-    "tailwindcss": "^3.3.5",
-    "tsup": "^7.2.0",
-    "typescript": "^5.2.2"
+    "postcss": "^8.5.35",
+    "postcss-cli": "^12.0.0",
+    "serve": "^14.2.8",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^3.4.19",
+    "tsdown": "^0.23.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "preact": "^10.19.2",
-    "serve": "^14.2.4"
+    "preact": "^10.29.8"
+  },
+  "packageManager": "pnpm@12.31.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rjvim/meta-scan.git"
   }
 }
