@@ -39,7 +39,9 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "serve": "serve",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "build:extension": "npm run build:css && tsdown -c tsdown.extension.config.mts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON extension/scripts/assets.ts",
+    "package:extension": "npm run build:extension && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON extension/scripts/package.ts"
   },
   "files": [
     "dist",
@@ -56,6 +58,7 @@
   "author": "Rajiv Seelam",
   "license": "MIT",
   "devDependencies": {
+    "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.12",
     "autoprefixer": "^10.7.1",
     "clsx": "^2.1.1",

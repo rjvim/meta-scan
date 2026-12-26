@@ -353,6 +353,30 @@ MetaScan has been refactored for better maintainability and extensibility:
   - Improved initialization with better attribute handling
   - Consistent state management across features
 
+## Chrome Extension
+
+The same panel also ships as a Manifest V3 Chrome extension, built from the same source. It is not part of the npm package.
+
+Build and load it unpacked:
+
+1. `pnpm install && pnpm build:extension` writes `dist-extension/`.
+2. Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `dist-extension/`.
+3. Click the toolbar icon: the panel opens on the current page. A second click closes it, a third opens it again with fresh data.
+
+`pnpm package:extension` also writes `dist-extension-<version>.zip`.
+
+On pages where Chrome allows no scripts (`chrome://`, the Web Store, the PDF viewer) the icon shows the badge "n/a" and a title that says so.
+
+Permissions, and nothing else is requested:
+
+| Permission | Used for |
+|---|---|
+| `activeTab` | Run the panel on the tab where you clicked the icon, only after that click |
+| `scripting` | Inject the panel script into that tab, in the extension's isolated world |
+| `storage` | Remember panel position and theme for all sites (`chrome.storage.local`) |
+
+The extension makes no network calls. Preview images load only when you click "Load preview".
+
 ## License
 
 MIT

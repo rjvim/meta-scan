@@ -2,7 +2,7 @@
  * UI components for MetaScan
  */
 import { render } from "preact";
-import { createIsolatedContainer } from "../utils/shadow-dom";
+import { cleanup, createIsolatedContainer } from "../utils/shadow-dom";
 import { extractMetadata } from "../core";
 import { App } from "./app";
 import "./styles.css";
@@ -23,6 +23,18 @@ export function renderUI(): void {
 
     logger.info("UI rendered");
   }
+}
+
+/**
+ * Remove the UI and run its cleanups (listeners, timers). A later renderUI
+ * starts again with fresh data.
+ */
+export function unmountUI(): void {
+  if (container) {
+    render(null, container);
+    container = null;
+  }
+  cleanup();
 }
 
 /**
