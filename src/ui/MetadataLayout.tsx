@@ -14,6 +14,12 @@ import { PositionControl } from "./header/PositionControl";
 import { SearchInput } from "./components/SearchInput";
 import { SearchHighlighter } from "./components/SearchHighlighter";
 import { useCallback } from "preact/hooks";
+import { Button } from "./components/Button";
+import { Toast } from "./components/Toast";
+import { copyToClipboard } from "./clipboard";
+import { onTrusted, startedInside } from "./events";
+import { safeImageUrl } from "./image-url";
+import { getJsonLdType, getTypeFromUrl } from "./type-name";
 
 // Define the order of fields for each category
 const fieldOrder = {
@@ -72,7 +78,7 @@ const sortMetadataEntries = (entries: [string, any][], category: keyof typeof fi
 };
 
 // Component for metadata item display
-const MetadataItem = ({
+export const MetadataItem = ({
   label,
   value,
   copyable = true,
@@ -84,13 +90,21 @@ const MetadataItem = ({
   searchTerm?: string;
 }) => {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const closeToast = useCallback(() => setCopyFailed(false), []);
 
-  const handleCopy = () => {
+  const handleCopy = onTrusted(async () => {
     if (!value) return;
-    navigator.clipboard.writeText(String(value));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+    try {
+      await copyToClipboard(value);
+      setCopyFailed(false);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+      setCopyFailed(true);
+    }
+  });
 
   if (!value) return null;
 
@@ -115,6 +129,9 @@ const MetadataItem = ({
             {copied ? <CheckIcon /> : <CopyIcon />}
           </button>
         )}
+        {copyFailed && (
+          <Toast type="error" message="Could not copy" onClose={closeToast} />
+        )}
       </div>
       <div className="text-xs break-words text-gray-800 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 p-2 rounded overflow-x-auto">
         {typeof value === "object" ? (
@@ -135,20 +152,53 @@ const MetadataItem = ({
   );
 };
 
-// Component for metadata preview image
-const MetadataImage = ({ src, alt }: { src: string | null; alt?: string }) => {
+// Component for metadata preview image. The page picks the address, so
+// nothing loads until the user clicks.
+export const MetadataImage = ({ src, alt }: { src: string | null; alt?: string }) => {
   const [error, setError] = useState(false);
+  const [requested, setRequested] = useState(false);
 
-  if (!src || error) return null;
+  if (!src) return null;
+
+  const url = safeImageUrl(src);
+
+  if (!url) {
+    return (
+      <div className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+        <p className="break-all">{src}</p>
+        <p className="mt-1">This is not a web address, so there is no preview.</p>
+      </div>
+    );
+  }
+
+  if (error) return null;
+
+  if (!requested) {
+    return (
+      <div className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+        <p className="break-all mb-2">{url}</p>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={onTrusted(() => setRequested(true))}
+        >
+          Load preview
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="mb-3">
       <div className="bg-gray-100 dark:bg-gray-800 rounded overflow-hidden">
         <div className="relative aspect-video flex items-center justify-center p-2">
           <img
-            src={src}
+            src={url}
             alt={alt || "Preview Image"}
             className="max-h-full max-w-full object-contain"
+            referrerpolicy="no-referrer"
+            loading="lazy"
+            decoding="async"
             onError={() => setError(true)}
           />
         </div>
@@ -197,8 +247,8 @@ const SearchResults = ({
   searchTerm: string;
   metadata: MetadataResult;
   filterMetadataItems: (items: [string, any][], section?: string) => [string, any][];
-  getJsonLdType: (item: any) => string;
-  getTypeFromUrl: (type: string) => string;
+  getJsonLdType: (item: unknown) => string;
+  getTypeFromUrl: (type: unknown) => string;
 }) => {
   if (!searchTerm) return null;
 
@@ -382,6 +432,7 @@ const MetadataLayout = ({
   const jsonTextRef = useRef<HTMLPreElement>(null);
   const cardsContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   // Clean up timeouts when component unmounts
   useEffect(() => {
@@ -399,6 +450,7 @@ const MetadataLayout = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Check if Ctrl+F or Cmd+F is pressed
+      if (!startedInside(e, rootRef.current)) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
         e.preventDefault(); // Prevent browser's default search
         searchInputRef.current?.focus();
@@ -437,55 +489,19 @@ const MetadataLayout = ({
   
 
 
-  const fallbackCopyTextToClipboard = (text: string): boolean => {
-    try {
-      const textArea = document.createElement("textarea");
-      textArea.value = text;
-      
-      // Make the textarea out of viewport
-      textArea.style.position = "fixed";
-      textArea.style.left = "-999999px";
-      textArea.style.top = "-999999px";
-      document.body.appendChild(textArea);
-      textArea.focus();
-      textArea.select();
-      
-      const successful = document.execCommand('copy');
-      document.body.removeChild(textArea);
-      return successful;
-    } catch (err) {
-      console.error('Fallback: Could not copy text: ', err);
-      return false;
-    }
-  };
-
-  const handleCopyJSON = async () => {
+  const handleCopyJSON = onTrusted(async () => {
     if (!metadata || jsonCopied) return;
-    
-    // Format metadata with proper prefixes before copying
-    const formattedMetadata = formatMetadataForJSON(metadata);
-    const jsonString = JSON.stringify(formattedMetadata, null, 2);
-    
+
     try {
-      // Try using the Clipboard API first
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(jsonString);
-      } else {
-        // Fall back to execCommand if Clipboard API is not available
-        const success = fallbackCopyTextToClipboard(jsonString);
-        if (!success) throw new Error("Fallback copy method failed");
-      }
-      
+      await copyToClipboard(formatMetadataForJSON(metadata));
+
       setJsonCopied(true);
       setCopyError(false);
       setCopyMessage("JSON copied to clipboard");
-      
-      // Clear any existing timeout
+
       if (copyTimeoutRef.current) {
         window.clearTimeout(copyTimeoutRef.current);
       }
-      
-      // Set new timeout
       copyTimeoutRef.current = window.setTimeout(() => {
         setJsonCopied(false);
         setCopyMessage("");
@@ -495,20 +511,17 @@ const MetadataLayout = ({
       console.error("Failed to copy JSON:", err);
       setCopyError(true);
       setCopyMessage("Failed to copy");
-      
-      // Clear any existing error timeout
+
       if (errorTimeoutRef.current) {
         window.clearTimeout(errorTimeoutRef.current);
       }
-      
-      // Clear error after 2 seconds
       errorTimeoutRef.current = window.setTimeout(() => {
         setCopyError(false);
         setCopyMessage("");
         errorTimeoutRef.current = null;
       }, 2000);
     }
-  };
+  });
 
   // Format metadata for JSON export
   const formatMetadataForJSON = (metadata: MetadataResult) => {
@@ -818,39 +831,9 @@ const MetadataLayout = ({
   
 
 
-  // Helper function to get a clean type name from JSON-LD
-  function getJsonLdType(item: any): string {
-    if (!item) return 'Unknown';
-    
-    // Handle arrays of types
-    if (item['@type']) {
-      const type = Array.isArray(item['@type']) 
-        ? item['@type'][0] 
-        : item['@type'];
-      
-      return getTypeFromUrl(type);
-    }
-    
-    // For graph structures
-    if (item['@graph'] && Array.isArray(item['@graph']) && item['@graph'][0]?.['@type']) {
-      return `Graph (${getTypeFromUrl(item['@graph'][0]['@type'])})`;
-    }
-    
-    return 'Generic';
-  }
-
-  // Helper function to get clean type from URL
-  function getTypeFromUrl(type: string): string {
-    if (!type) return 'Unknown';
-    
-    // Extract the last part of the URL or schema
-    // e.g., http://schema.org/Person -> Person, schema:Person -> Person
-    const parts = type.split(/[/#:]/);
-    return parts[parts.length - 1];
-  }
-
   return (
     <div
+      ref={rootRef}
       className={cn(
         "overflow-hidden max-h-[80vh] flex flex-col", // Added flex layout
         "bg-white dark:bg-gray-900",
@@ -1008,6 +991,12 @@ const MetadataLayout = ({
         </div>
       )}
       </div>
+
+      {metadata.truncated && metadata.truncated.length > 0 && (
+        <div className="px-3 pb-2 text-xs text-gray-500 dark:text-gray-400 text-center flex-shrink-0 bg-white dark:bg-gray-900">
+          Some long values were cut.
+        </div>
+      )}
 
       {/* Footer - Fixed at bottom */}
       <div className="p-3 border-t border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 text-center flex-shrink-0 bg-white dark:bg-gray-900">
