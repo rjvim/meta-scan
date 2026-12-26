@@ -74,7 +74,7 @@ Add the script tag to your HTML. Use `https://`, an exact version, and the `inte
 <script
   crossorigin="anonymous"
   src="https://cdn.jsdelivr.net/npm/meta-scan@0.16.0/dist/auto.global.js"
-  integrity="sha384-Y0bIm/M6txrhy3Qs+DR+OH1A1rG1fHabpUAmSqAlBK5S/+UBuqj677V6A9hdI/ja"
+  integrity="sha384-mRrabXRJ7HBRabSkwYPmmQy4p1LkpXQSrMgWNJgA7PnqeTnE0PIGVpnwXjjEeZsm"
   data-auto-enable="true"
 ></script>
 ```
@@ -85,7 +85,7 @@ Add the script tag to your HTML. Use `https://`, an exact version, and the `inte
 <script
   crossorigin="anonymous"
   src="https://unpkg.com/meta-scan@0.16.0/dist/auto.global.js"
-  integrity="sha384-Y0bIm/M6txrhy3Qs+DR+OH1A1rG1fHabpUAmSqAlBK5S/+UBuqj677V6A9hdI/ja"
+  integrity="sha384-mRrabXRJ7HBRabSkwYPmmQy4p1LkpXQSrMgWNJgA7PnqeTnE0PIGVpnwXjjEeZsm"
   data-auto-enable="true"
 ></script>
 ```
@@ -138,7 +138,7 @@ You can control whether MetaScan is enabled on page load with the `data-auto-ena
 <script
   crossorigin="anonymous"
   src="https://cdn.jsdelivr.net/npm/meta-scan@0.16.0/dist/auto.global.js"
-  integrity="sha384-Y0bIm/M6txrhy3Qs+DR+OH1A1rG1fHabpUAmSqAlBK5S/+UBuqj677V6A9hdI/ja"
+  integrity="sha384-mRrabXRJ7HBRabSkwYPmmQy4p1LkpXQSrMgWNJgA7PnqeTnE0PIGVpnwXjjEeZsm"
   data-auto-enable="false"
 ></script>
 ```
@@ -178,7 +178,7 @@ The 5-tap feature allows users to toggle MetaScan visibility by tapping 5 times 
 <script
   crossorigin="anonymous"
   src="https://cdn.jsdelivr.net/npm/meta-scan@0.16.0/dist/auto.global.js"
-  integrity="sha384-Y0bIm/M6txrhy3Qs+DR+OH1A1rG1fHabpUAmSqAlBK5S/+UBuqj677V6A9hdI/ja"
+  integrity="sha384-mRrabXRJ7HBRabSkwYPmmQy4p1LkpXQSrMgWNJgA7PnqeTnE0PIGVpnwXjjEeZsm"
   data-enable-tap-feature="true"
 ></script>
 ```
