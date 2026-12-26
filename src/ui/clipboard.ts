@@ -2,7 +2,7 @@
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001F\u007F-\u009F]/g;
 const BIDI = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
-const FORMULA_START = /^[=+\-@]/;
+const FORMULA_START = /^\s*[=+\-@]/;
 const HANDLE = /^@\w+$/;
 
 /**

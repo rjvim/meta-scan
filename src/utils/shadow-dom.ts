@@ -1,37 +1,56 @@
 // Import processed CSS
 import processedStyles from "../ui/styles.processed.css";
 import { logger } from "./logger";
+import { createElement, getBody } from "./safe-dom";
 
 // CSS styles to be inserted into shadow DOM
 let cssContent = processedStyles;
 
+// The host element and its closed shadow root are kept here. Nothing looks
+// them up by id, so a page element with the same id cannot take their place.
+let host: HTMLElement | null = null;
+
+/** The panel's host element, or null when it is not mounted. */
+export function getHost(): HTMLElement | null {
+  return host;
+}
+
+function addStyles(shadowRoot: ShadowRoot): void {
+  // A constructed stylesheet is not blocked by a page CSP that bans inline
+  // styles. Fall back to a <style> element where it is not supported.
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(cssContent);
+    shadowRoot.adoptedStyleSheets = [sheet];
+    return;
+  } catch {
+    // fall through
+  }
+  const style = createElement(document, "style");
+  style.textContent = cssContent;
+  shadowRoot.appendChild(style);
+}
+
 /**
- * Creates an isolated container using Shadow DOM
- * @returns The mount point element inside shadow root
+ * Creates an isolated container using a closed Shadow DOM
+ * @returns The host element and the mount point inside the shadow root
  */
-export function createIsolatedContainer(): HTMLElement {
-  // Create root container
-  const container = document.createElement("div");
+export function createIsolatedContainer(): { host: HTMLElement; mount: HTMLElement } {
+  const container = createElement(document, "div");
   container.id = "meta-scan-root";
 
-  // Attach shadow DOM
-  const shadowRoot = container.attachShadow({ mode: "open" });
+  const shadowRoot = container.attachShadow({ mode: "closed" });
+  addStyles(shadowRoot);
 
-  // Add styles to shadow DOM
-  const style = document.createElement("style");
-  style.textContent = cssContent; // From bundled CSS
-  shadowRoot.appendChild(style);
-
-  // Create mount point for UI
-  const mount = document.createElement("div");
+  const mount = createElement(document, "div");
   mount.className = "meta-scan-mount";
   shadowRoot.appendChild(mount);
 
-  // Append to document
-  document.body.appendChild(container);
+  getBody(document)?.appendChild(container);
+  host = container;
 
   logger.info("Shadow DOM container created");
-  return mount;
+  return { host: container, mount };
 }
 
 /**
@@ -47,9 +66,9 @@ export function setStyleContent(styles: string): void {
  * Removes the container from DOM
  */
 export function cleanup(): void {
-  const container = document.getElementById("meta-scan-root");
-  if (container) {
-    container.remove();
+  if (host) {
+    host.remove();
+    host = null;
     logger.info("Shadow DOM container removed");
   }
 }

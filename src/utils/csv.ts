@@ -2,7 +2,7 @@
  * CSV helpers. Spreadsheets run a cell as a formula when it starts with
  * = + - @ tab or carriage return, so those cells get a leading apostrophe.
  */
-const FORMULA_START = /^[=+\-@\t\r]/;
+const FORMULA_START = /^\s*[=+\-@]|^[\t\r]/;
 
 export function cellText(value: unknown): string {
   if (typeof value === "string") return value;

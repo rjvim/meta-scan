@@ -3,6 +3,13 @@
  * Reads only from the Document it is given, so it can run on a server DOM.
  */
 import { logger } from "~/utils/logger";
+import {
+  getCharset,
+  getDocumentElement,
+  getTitle,
+  queryAll,
+  queryOne,
+} from "~/utils/safe-dom";
 import type { MetadataResult, StructuredData, MissingMetadata, MissingTag } from "../types";
 import {
   LIMITS,
@@ -12,6 +19,7 @@ import {
 } from "./rules";
 
 export * from "./rules";
+export * from "./export";
 
 /**
  * Detect missing metadata based on the schema
@@ -82,7 +90,7 @@ export function extractMetadata(doc: Document = document): MetadataResult {
   const cut = new Truncation();
   const q = (selector: string): Element | null => {
     try {
-      return doc.querySelector(selector);
+      return queryOne(doc, selector);
     } catch {
       return null;
     }
@@ -99,7 +107,7 @@ export function extractMetadata(doc: Document = document): MetadataResult {
 
   const metadata: MetadataResult = {
     general: {
-      "title": doc.title ? clip(doc.title, cut, "title") : doc.title,
+      "title": getTitle(doc) ? clip(getTitle(doc), cut, "title") : getTitle(doc),
       "meta:description": metaName("description"),
       "meta:author": metaName("author"),
       "meta:keywords": keywords
@@ -127,10 +135,10 @@ export function extractMetadata(doc: Document = document): MetadataResult {
     technical: {
       "meta:viewport": metaName("viewport"),
       // Some server DOMs have no characterSet or documentElement
-      "meta:charset": doc.characterSet || undefined,
+      "meta:charset": getCharset(doc) || undefined,
       "link:canonical": attr('link[rel="canonical"]', "href", "canonical"),
       "meta:robots": metaName("robots"),
-      "html:lang": doc.documentElement?.lang || undefined,
+      "html:lang": getDocumentElement(doc)?.lang || undefined,
       "meta:content-security-policy": attr(
         'meta[http-equiv="Content-Security-Policy"]',
         "content",
@@ -169,12 +177,12 @@ function extractFavicons(doc: Document, cut: Truncation): string[] | undefined {
   };
 
   try {
-    add(doc.querySelector('link[rel="icon"]')?.getAttribute("href"));
-    doc
-      .querySelectorAll('link[rel="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"]')
-      .forEach((icon) => add(icon.getAttribute("href")));
-    add(doc.querySelector('meta[name="msapplication-TileImage"]')?.getAttribute("content"));
-    add(doc.querySelector('link[rel="shortcut icon"]')?.getAttribute("href"));
+    add(queryOne(doc, 'link[rel="icon"]')?.getAttribute("href"));
+    queryAll(doc, 'link[rel="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"]').forEach(
+      (icon) => add(icon.getAttribute("href"))
+    );
+    add(queryOne(doc, 'meta[name="msapplication-TileImage"]')?.getAttribute("content"));
+    add(queryOne(doc, 'link[rel="shortcut icon"]')?.getAttribute("href"));
   } catch (error) {
     logger.error("Error extracting favicons:", error);
   }
@@ -229,7 +237,7 @@ function extractStructuredData(doc: Document, cut: Truncation): StructuredData |
     const result: StructuredData = { jsonLd: [], microdata: [] };
 
     try {
-      const scripts = Array.from(doc.querySelectorAll('script[type="application/ld+json"]'));
+      const scripts = queryAll(doc, 'script[type="application/ld+json"]');
       if (scripts.length > LIMITS.maxJsonLdBlocks) {
         cut.note(`JSON-LD blocks cut to ${LIMITS.maxJsonLdBlocks} of ${scripts.length}`);
       }
@@ -255,14 +263,14 @@ function extractStructuredData(doc: Document, cut: Truncation): StructuredData |
     }
 
     try {
-      const items = Array.from(doc.querySelectorAll("[itemscope]"));
+      const items = queryAll(doc, "[itemscope]");
       if (items.length > LIMITS.maxMicrodataItems) {
         cut.note(`microdata items cut to ${LIMITS.maxMicrodataItems} of ${items.length}`);
       }
       items.slice(0, LIMITS.maxMicrodataItems).forEach((element, index) => {
         try {
           const props: Record<string, string> = {};
-          const propElements = Array.from(element.querySelectorAll("[itemprop]"));
+          const propElements = queryAll(element, "[itemprop]");
           if (propElements.length > LIMITS.maxPropsPerItem) {
             cut.note(`microdata properties cut to ${LIMITS.maxPropsPerItem} per item`);
           }

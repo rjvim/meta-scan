@@ -9,18 +9,13 @@ import "./styles.css";
 import { logger } from "~/utils/logger";
 
 let container: HTMLElement | null = null;
-let hostElement: HTMLElement | null = null;
-
-type Created = HTMLElement | { host: HTMLElement; mount: HTMLElement };
 
 /**
  * Render the UI into the shadow DOM
  */
 export function renderUI(): void {
   if (!container) {
-    const created = createIsolatedContainer() as Created;
-    const mount = created instanceof Element ? created : created.mount;
-    hostElement = created instanceof Element ? null : created.host;
+    const { mount } = createIsolatedContainer();
     container = mount;
     const metadata = extractMetadata();
 
@@ -28,14 +23,6 @@ export function renderUI(): void {
 
     logger.info("UI rendered");
   }
-}
-
-/**
- * The host element of the panel, or null before renderUI has run.
- * Kept here so nothing has to look it up in the page by id.
- */
-export function getRootElement(): HTMLElement | null {
-  return hostElement;
 }
 
 /**
