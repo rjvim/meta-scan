@@ -7,8 +7,7 @@ import { MenuIcon, CloseIcon } from "./icons";
 import { logger } from "../utils/logger";
 import MetadataLayout from "./MetadataLayout";
 import { stateManager } from "../state";
-// import { version } from "../../package.json";
-const version = (window as any).META_SCAN_VERSION || "0.0.0";
+import { VERSION as version } from "../version";
 import "./animations.css";
 
 export function App({ initialMetadata }: { initialMetadata: MetadataResult }) {

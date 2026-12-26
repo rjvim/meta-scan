@@ -15,7 +15,7 @@ let container: HTMLElement | null = null;
  */
 export function renderUI(): void {
   if (!container) {
-    container = createIsolatedContainer();
+    container = createIsolatedContainer().mount;
     const metadata = extractMetadata();
 
     render(<App initialMetadata={metadata} />, container);

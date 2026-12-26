@@ -4,6 +4,7 @@
 import { enableOrDisable } from "..";
 import { stateManager } from "../state";
 import { logger } from "./logger";
+import { getHost } from "./shadow-dom";
 
 // Configuration
 const TAP_COUNT_THRESHOLD = 5;
@@ -25,25 +26,16 @@ function resetTapCounter() {
   }
 }
 
+// Set from the script tag options by init(). The page is never queried.
+let tapFeatureEnabled = false;
+let clickListener: ((event: Event) => void) | null = null;
+
 /**
  * Check if the tap feature is enabled
- * @returns {boolean} Whether the tap feature is enabled via script tag attribute
  */
 export function checkTapFeatureEnabled(): boolean {
-  // Check if the tap feature is enabled via script tag attribute
-  if (typeof document !== 'undefined') {
-    const scriptTags = document.querySelectorAll('script[src*="meta-scan"]');
-    if (scriptTags.length > 0) {
-      const scriptTag = scriptTags[0] as HTMLElement;
-      if (scriptTag.dataset.enableTapFeature === 'true') {
-        logger.info('MetaScan: Tap feature enabled via script tag attribute');
-        return true;
-      }
-    }
-  }
-
-  logger.info('MetaScan: Tap feature is disabled');
-  return false;
+  if (!tapFeatureEnabled) logger.info('MetaScan: Tap feature is disabled');
+  return tapFeatureEnabled;
 }
 
 /**
@@ -99,21 +91,33 @@ export function handleTap(): boolean {
 }
 
 /**
- * Initialize the tap detector
+ * Count a click. Script-made clicks and clicks inside the panel are ignored.
  */
-export function initTapDetector() {
+export function onDocumentClick(event: Event): void {
+  if (!event.isTrusted) return;
+  const host = getHost();
+  if (host && event.composedPath().includes(host)) return;
+
+  handleTap();
+  logger.info('MetaScan: Tap detected, count: ' + tapCount);
+}
+
+/**
+ * Initialize the tap detector. Does nothing unless the feature is enabled.
+ */
+export function initTapDetector(enabled: boolean = false) {
   // Only initialize in browser environment
   if (typeof window === 'undefined') return;
-  
-  // Add a click event listener to the document
-  document.addEventListener('click', () => {
-    // Process all clicks, not just those on the document body
-    // This makes the feature more reliable, especially on mobile
-    handleTap();
-    
-    // Log for debugging
-    logger.info('MetaScan: Tap detected, count: ' + tapCount);
-  });
-  
+
+  tapFeatureEnabled = enabled;
+  if (clickListener) {
+    document.removeEventListener('click', clickListener);
+    clickListener = null;
+  }
+  if (!enabled) return;
+
+  clickListener = onDocumentClick;
+  document.addEventListener('click', clickListener);
+
   logger.info('MetaScan: Tap detector initialized');
 }

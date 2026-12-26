@@ -2,6 +2,8 @@
  * Core type definitions for MetaScan
  */
 
+import type { StoragePort } from "../state/storage";
+
 export type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 export interface MetaScanUIState {
@@ -19,6 +21,12 @@ export interface MetaScanOptions extends Partial<MetaScanUIState> {
    */
   enabled?: boolean;
   autoUpdate?: boolean;
+
+  /** Where the panel saves its state. Defaults to localStorage. */
+  storage?: StoragePort;
+
+  /** Turns on the five-tap switch. Off unless set. */
+  enableTapFeature?: boolean;
 
   /**
    * Position of the toggle button

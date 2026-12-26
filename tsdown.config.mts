@@ -8,6 +8,11 @@ const banner = `/**
  * MIT License
  */`;
 
+const pkg = JSON.parse(
+  fs.readFileSync(path.resolve(import.meta.dirname, "./package.json"), "utf8")
+) as { version: string };
+const versionDefine = JSON.stringify(pkg.version);
+
 const nodeEnv = process.env.NODE_ENV || "development";
 
 // Read the processed CSS file directly
@@ -31,6 +36,7 @@ const library = {
   banner: { js: banner },
   define: {
     "process.env.NODE_ENV": JSON.stringify(nodeEnv),
+    __META_SCAN_VERSION__: versionDefine,
   },
   css: false as const,
   deps: { onlyBundle: false as const },
@@ -46,6 +52,8 @@ const library = {
 export default defineConfig([
   { ...library, entry: ["./src/index.ts"], clean: true },
   { ...library, entry: ["./src/auto.ts"], clean: false },
+  // Server entry: no preact, no css, no window
+  { ...library, entry: { core: "./src/core/index.ts" }, clean: false, platform: "neutral" as const },
   // Browser bundle (IIFE)
   {
     entry: { "auto.global": "./src/auto.ts" },
@@ -61,9 +69,7 @@ export default defineConfig([
     define: {
       "process.env.NODE_ENV": JSON.stringify(nodeEnv),
       "process.env.INLINE_CSS": JSON.stringify(inlineProcessedCss()),
-      "window.META_SCAN_VERSION": JSON.stringify(
-        process.env.META_SCAN_VERSION || "0.0.0"
-      ),
+      __META_SCAN_VERSION__: versionDefine,
     },
     css: false,
     loader: { ".css": "text" },

@@ -4,11 +4,12 @@
 import type { MetaScanAPI, MetaScanOptions, MetadataResult } from "./types";
 import { cleanup, initDOMWatcher } from "./utils/dom-watcher";
 import { renderUI } from "./ui";
+import { getHost } from "./utils/shadow-dom";
 import { logger } from "./utils/logger";
 import { extractMetadata } from "./core";
 import { stateManager } from "./state";
 import { initTapDetector } from "./utils/tap-detector";
-import { csvCell, cellText } from "./utils/csv";
+import { formatMetadata } from "./core/export";
 
 // Default options
 const defaultOptions: MetaScanOptions = {
@@ -32,7 +33,7 @@ export function enableOrDisable(enabled: boolean): void {
 
   if (typeof window === "undefined") return;
 
-  const container = document.getElementById("meta-scan-root");
+  const container = getHost();
 
   if (enabled) {
     // Re-enable functionality
@@ -77,10 +78,13 @@ export function init(userOptions?: Partial<MetaScanOptions>): void {
     options = { ...options, ...userOptions };
   }
 
+  // The storage must be set before the first render reads the saved state
+  if (userOptions?.storage) stateManager.setStorage(userOptions.storage);
+
   logger.info("MetaScan initialized with options:", options);
-  
-  // Initialize the tap detector for mobile usage
-  initTapDetector();
+
+  // Initialize the tap detector for mobile usage. It stays off unless asked.
+  initTapDetector(options.enableTapFeature === true);
 }
 
 /**
@@ -97,36 +101,7 @@ export function getMetadata(): MetadataResult {
 export function exportData(format: "json" | "csv" | "text"): string {
   const data = getMetadata();
   logger.info(`Exporting metadata as ${format}`);
-
-  if (format === "json") {
-    return JSON.stringify(data, null, 2);
-  } else if (format === "csv") {
-    // Simple CSV conversion for demonstration
-    let csv = "Category,Key,Value\n";
-    for (const [category, values] of Object.entries(data)) {
-      if (values === null || typeof values !== "object") continue;
-      for (const [key, value] of Object.entries(values)) {
-        if (value) {
-          csv += `${csvCell(category)},${csvCell(key)},${csvCell(value)}\n`;
-        }
-      }
-    }
-    return csv;
-  } else {
-    // Plain text format
-    let text = "MetaScan Metadata Report\n\n";
-    for (const [category, values] of Object.entries(data)) {
-      if (values === null || typeof values !== "object") continue;
-      text += `== ${category.toUpperCase()} ==\n`;
-      for (const [key, value] of Object.entries(values)) {
-        if (value) {
-          text += `${key}: ${cellText(value)}\n`;
-        }
-      }
-      text += "\n";
-    }
-    return text;
-  }
+  return formatMetadata(data, format);
 }
 
 /**

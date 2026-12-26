@@ -4,6 +4,7 @@
  */
 import { debounce } from "./index";
 import { logger } from "./logger";
+import { getHead } from "./safe-dom";
 
 type MetadataChangeCallback = (isReload: boolean) => void;
 
@@ -92,7 +93,7 @@ export function startObserving(): void {
   if (!observer || isObserving) return;
 
   // Focus on head element and its contents
-  const headElement = document.head;
+  const headElement = getHead(document);
 
   if (headElement) {
     observer.observe(headElement, {

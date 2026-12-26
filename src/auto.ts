@@ -1,111 +1,58 @@
 /**
- * Modified auto.ts to include auto-enable configuration
+ * Browser entry: reads the options from its own script tag and starts.
  */
 import { MetaScan, init, enableOrDisable } from "./index";
 import { renderUI } from "./ui";
 import type { MetaScanOptions } from "./types";
-import { parseCorner, parseTheme } from "./state/validate";
+import { findFallbackScript, readScriptOptions } from "./utils/script-options";
 import { logger } from "./utils/logger";
 import { stateManager } from "./state";
+
+// The tag that loaded this script. It must be read now, while the script runs:
+// afterwards currentScript is null.
+const ownScript: HTMLElement | null =
+  typeof document !== "undefined"
+    ? (document.currentScript as HTMLElement | null)
+    : null;
 
 // Set up global object
 if (typeof window !== "undefined") {
   window.MetaScan = MetaScan;
 
-  // Auto initialize from script tag data attributes if present
+  // Options come from our own tag. With no currentScript (a loader, a module),
+  // fall back to a script whose URL looks like ours. A found tag with
+  // data-auto-enable="false" is never overridden.
+  const scriptOptions = readScriptOptions(ownScript ?? findFallbackScript(document));
+
   const autoInitialize = () => {
     logger.info("Starting autoInitialize function");
-    const scriptTags = document.querySelectorAll('script[src*="meta-scan"]');
-    logger.info(`Found ${scriptTags.length} meta-scan script tags`);
-    let shouldEnable = true;
+    let shouldEnable = scriptOptions.autoEnable;
 
-    if (scriptTags.length > 0) {
-      const scriptTag = scriptTags[0] as HTMLElement;
-      logger.info("Processing first script tag", scriptTag);
-
-      // Check for data-auto-enable attribute
-      logger.info(`data-auto-enable value: "${scriptTag.dataset.autoEnable}"`);
-      if (scriptTag.dataset.autoEnable === "false") {
-        logger.info("data-auto-enable is set to false, checking saved state");
-        // Check if the property exists in saved state at all
-        const state = stateManager.getState();
-        logger.info("Current state:", state);
-        const hasExplicitUserPreference = Object.prototype.hasOwnProperty.call(
-          state,
-          "lastEnableDisable"
-        );
-        logger.info(
-          `Has explicit user preference: ${hasExplicitUserPreference}`
-        );
-
-        shouldEnable = hasExplicitUserPreference
-          ? Boolean(state.lastEnableDisable)
-          : false;
-        logger.info(
-          `Determined shouldEnable=${shouldEnable} based on user preference`
-        );
-      }
-
-      const options: Partial<MetaScanOptions> = {
-        enabled: shouldEnable,
-      };
-      logger.info("Creating initial options object", options);
-
-      // Parse other data attributes
-      const position = parseCorner(scriptTag.dataset.position);
-      if (position) {
-        options.position = position;
-        logger.info(`Setting position to ${options.position}`);
-      }
-
-      if (scriptTag.dataset.autoUpdate !== "false") {
-        options.autoUpdate = true;
-        logger.info("Auto-update enabled");
-      }
-
-      const theme = parseTheme(scriptTag.dataset.theme);
-      if (theme) {
-        options.theme = theme;
-        logger.info(`Setting theme to ${options.theme}`);
-      }
-
-      // Initialize with extracted options
-      logger.info("Initializing with options", options);
-      init(options);
-
-      // Only render UI if enabled
-      if (shouldEnable) {
-        logger.info("shouldEnable is true, rendering UI");
-        renderUI();
-        logger.info("MetaScan auto-initialized and enabled");
-      } else {
-        logger.info("shouldEnable is false, explicitly disabling");
-        enableOrDisable(false);
-        logger.info(
-          "MetaScan initialized but disabled (user preference or auto-enable: false)"
-        );
-      }
-    } else {
-      logger.info(
-        "No meta-scan script tags found, using default initialization"
-      );
-      // Default initialization with auto-update enabled
-      const defaultOptions = {
-        autoUpdate: true,
-        enabled: shouldEnable,
-      };
-      logger.info("Using default options", defaultOptions);
-      init(defaultOptions);
-
-      if (shouldEnable) {
-        logger.info("shouldEnable is true, rendering UI with defaults");
-        renderUI();
-        logger.info("MetaScan auto-initialized with defaults");
-      } else {
-        logger.info("shouldEnable is false with defaults, skipping UI render");
+    if (!shouldEnable) {
+      // A saved choice of the user (the tap switch) may turn it on
+      const state = stateManager.getState();
+      if (Object.prototype.hasOwnProperty.call(state, "lastEnableDisable")) {
+        shouldEnable = Boolean(state.lastEnableDisable);
       }
     }
-    logger.info("autoInitialize function completed");
+
+    const options: Partial<MetaScanOptions> = {
+      enabled: shouldEnable,
+      autoUpdate: scriptOptions.autoUpdate,
+      enableTapFeature: scriptOptions.enableTapFeature,
+    };
+    if (scriptOptions.position) options.position = scriptOptions.position;
+    if (scriptOptions.theme) options.theme = scriptOptions.theme;
+
+    init(options);
+
+    if (shouldEnable) {
+      renderUI();
+      logger.info("MetaScan auto-initialized and enabled");
+    } else {
+      enableOrDisable(false);
+      logger.info("MetaScan initialized but disabled");
+    }
   };
 
   // Run auto-init when DOM is loaded

@@ -2,8 +2,7 @@
 import type { MetaScanUIState } from "../types";
 import { logger } from "../utils/logger";
 import { parseStoredState } from "./validate";
-
-const STORAGE_KEY = "meta-scan-ui-state";
+import { localStoragePort, type StoragePort } from "./storage";
 
 // Default state
 const defaultState: MetaScanUIState = {
@@ -17,16 +16,15 @@ const defaultState: MetaScanUIState = {
 class StateManager {
   private state: MetaScanUIState;
   private listeners: ((state: MetaScanUIState) => void)[] = [];
+  private storage: StoragePort = localStoragePort;
 
   constructor() {
     this.state = this.loadState() || { ...defaultState };
   }
 
   private loadState(): MetaScanUIState | null {
-    if (typeof window === "undefined") return null;
-
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+      const stored = this.storage.load();
       return stored ? parseStoredState(stored, defaultState) : null;
     } catch (err) {
       logger.error("Failed to load state:", err);
@@ -35,13 +33,18 @@ class StateManager {
   }
 
   private saveState(): void {
-    if (typeof window === "undefined") return;
-
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+      this.storage.save(JSON.stringify(this.state));
     } catch (err) {
       logger.error("Failed to save state:", err);
     }
+  }
+
+  /** Switches to another storage and reads the saved state from it. */
+  setStorage(port: StoragePort): void {
+    this.storage = port;
+    this.state = this.loadState() || { ...defaultState };
+    this.notifyListeners();
   }
 
   getState(): MetaScanUIState {
