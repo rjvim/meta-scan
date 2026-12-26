@@ -25,18 +25,8 @@ export function initDOMWatcher(callback: MetadataChangeCallback): void {
   document.addEventListener("visibilitychange", handleVisibilityChange);
 
   // Handle page reloads and navigation
-  window.addEventListener("beforeunload", () => {
-    // Clean up before page unload
-    if (observer) {
-      observer.disconnect();
-      observer = null;
-    }
-  });
-
-  window.addEventListener("load", () => {
-    // Page fully loaded - treat as reload
-    if (changeCallback) changeCallback(true);
-  });
+  window.addEventListener("beforeunload", handleBeforeUnload);
+  window.addEventListener("load", handleLoad);
 
   // Set up mutation observer for DOM changes
   setupMutationObserver();
@@ -129,6 +119,23 @@ export function stopObserving(): void {
 }
 
 /**
+ * Clean up before page unload
+ */
+function handleBeforeUnload(): void {
+  if (observer) {
+    observer.disconnect();
+    observer = null;
+  }
+}
+
+/**
+ * Page fully loaded - treat as reload
+ */
+function handleLoad(): void {
+  if (changeCallback) changeCallback(true);
+}
+
+/**
  * Handle visibility change events (tab focus/blur)
  */
 function handleVisibilityChange(): void {
@@ -148,6 +155,8 @@ export function cleanup(): void {
   }
 
   document.removeEventListener("visibilitychange", handleVisibilityChange);
+  window.removeEventListener("beforeunload", handleBeforeUnload);
+  window.removeEventListener("load", handleLoad);
   isObserving = false;
   changeCallback = null;
 }

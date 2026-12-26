@@ -53,6 +53,10 @@ export interface MetadataResult {
   technical: TechnicalMetadata;
   structured?: StructuredData;
   extractedAt: string;
+  /**
+   * Notes on anything cut to fit a size limit. Absent when nothing was cut.
+   */
+  truncated?: string[];
 }
 
 export interface GeneralMetadata {
