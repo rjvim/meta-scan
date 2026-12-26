@@ -235,3 +235,28 @@ describe("microdata", () => {
     expect(meta.truncated).toBeDefined();
   });
 });
+
+describe("favicon and key limits", () => {
+  it("caps favicons and says so", () => {
+    const n = LIMITS.maxFavicons + 5;
+    const links = Array.from({ length: n }, (_, i) => `<link rel="apple-touch-icon" href="/a${i}.png">`).join("");
+    const meta = extractMetadata(makeDoc(`<head>${links}</head>`));
+    expect(meta.general["link:favicon"]).toHaveLength(LIMITS.maxFavicons);
+    expect(meta.truncated?.join()).toContain("favicons");
+  });
+
+  it("cuts long JSON-LD keys and itemprop names and says so", () => {
+    const longKey = "k".repeat(LIMITS.maxKeyLength + 50);
+    const meta = extractMetadata(
+      makeDoc(
+        `<head><script type="application/ld+json">${JSON.stringify({ [longKey]: 1 })}</script></head>` +
+          `<body><div itemscope><span itemprop="${longKey}">v</span></div></body>`
+      )
+    );
+    const ldKeys = Object.keys(meta.structured!.jsonLd[0] as object);
+    expect(ldKeys[0]).toHaveLength(LIMITS.maxKeyLength);
+    expect(Object.keys(meta.structured!.microdata[0].properties)[0]).toHaveLength(LIMITS.maxKeyLength);
+    expect(meta.truncated?.join()).toContain("JSON-LD key");
+    expect(meta.truncated?.join()).toContain("itemprop");
+  });
+});

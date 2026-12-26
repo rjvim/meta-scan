@@ -1,4 +1,4 @@
-import { h, JSX } from "preact";
+import type { JSX } from "preact";
 import { useState, useEffect } from "preact/hooks";
 import { cn } from "../../utils/cn";
 

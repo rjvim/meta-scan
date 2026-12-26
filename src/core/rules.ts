@@ -59,6 +59,8 @@ export const LIMITS = {
   maxMicrodataItems: 200,
   maxPropsPerItem: 200,
   maxValueLength: 5_000,
+  maxFavicons: 20,
+  maxKeyLength: 200,
 } as const;
 
 /** Keys that page content must never set on an object. */

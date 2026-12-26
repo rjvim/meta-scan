@@ -9,7 +9,7 @@ interface ThemeToggleProps {
 export const ThemeToggle = ({ theme, toggleTheme }: ThemeToggleProps) => {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const isAnimatingRef = useRef(false);
-  const timeoutRef = useRef<number>();
+  const timeoutRef = useRef<number | undefined>(undefined);
 
   const handleToggleTheme = () => {
     if (isAnimatingRef.current) return;

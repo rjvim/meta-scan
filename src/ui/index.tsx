@@ -6,11 +6,9 @@ import { createIsolatedContainer } from "../utils/shadow-dom";
 import { extractMetadata } from "../core";
 import { App } from "./app";
 import "./styles.css";
-import type { Corner } from "~/types";
 import { logger } from "~/utils/logger";
 
 let container: HTMLElement | null = null;
-let isInitialized = false;
 
 /**
  * Render the UI into the shadow DOM
@@ -22,7 +20,6 @@ export function renderUI(): void {
 
     render(<App initialMetadata={metadata} />, container);
 
-    isInitialized = true;
     logger.info("UI rendered");
   }
 }

@@ -69,6 +69,13 @@ function clip(value: string, cut: Truncation, what: string): string {
   return value.slice(0, LIMITS.maxValueLength);
 }
 
+/** Cuts a JSON-LD key or itemprop name to the key limit. */
+function clipKey(key: string, cut: Truncation, what: string): string {
+  if (key.length <= LIMITS.maxKeyLength) return key;
+  cut.note(`${what} name cut to ${LIMITS.maxKeyLength} characters`);
+  return key.slice(0, LIMITS.maxKeyLength);
+}
+
 export function extractMetadata(doc: Document = document): MetadataResult {
   logger.info("Extracting metadata from page");
 
@@ -153,7 +160,12 @@ export function extractMetadata(doc: Document = document): MetadataResult {
 function extractFavicons(doc: Document, cut: Truncation): string[] | undefined {
   const icons: string[] = [];
   const add = (value: string | null | undefined) => {
-    if (value) icons.push(clip(value, cut, "favicon"));
+    if (!value) return;
+    if (icons.length >= LIMITS.maxFavicons) {
+      cut.note(`favicons cut to ${LIMITS.maxFavicons}`);
+      return;
+    }
+    icons.push(clip(value, cut, "favicon"));
   };
 
   try {
@@ -188,7 +200,7 @@ function sanitizeJson(value: unknown, depth: number, cut: Truncation): unknown {
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
     if (UNSAFE_KEYS.has(key)) continue;
-    out[key] = sanitizeJson(item, depth + 1, cut);
+    out[clipKey(key, cut, "JSON-LD key")] = sanitizeJson(item, depth + 1, cut);
   }
   return out;
 }
@@ -258,7 +270,7 @@ function extractStructuredData(doc: Document, cut: Truncation): StructuredData |
             const propName = propElement.getAttribute("itemprop");
             if (!propName || UNSAFE_KEYS.has(propName)) continue;
             const value = propValue(propElement);
-            if (value) props[propName] = clip(value, cut, "microdata");
+            if (value) props[clipKey(propName, cut, "itemprop")] = clip(value, cut, "microdata");
           }
           result.microdata.push({
             type: element.getAttribute("itemtype") || "Unknown",

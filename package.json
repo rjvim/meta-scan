@@ -28,7 +28,7 @@
     "extraction",
     "visualization"
   ],
-  "author": "Your Name",
+  "author": "Rajiv Seelam",
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^26.6.12",
@@ -46,7 +46,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "preact": "^10.29.8"
+    "preact": "11.3.0"
   },
   "packageManager": "pnpm@12.31.0",
   "repository": {
