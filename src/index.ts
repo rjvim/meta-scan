@@ -46,7 +46,7 @@ export function enableOrDisable(enabled: boolean): void {
     }
 
     // Re-initialize DOM watcher if it was disabled
-    if (window.MetaScan._watchers?.domWatcher) {
+    if (window.MetaScan?._watchers?.domWatcher) {
       initDOMWatcher((isReload) => {
         // Handler code for DOM changes...
         logger.info(

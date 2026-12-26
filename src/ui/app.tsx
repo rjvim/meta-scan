@@ -10,6 +10,7 @@ import { stateManager } from "../state";
 import { version } from "./version";
 import { ErrorBoundary } from "./error-boundary";
 import { onTrusted } from "./events";
+import { addDocListener, removeDocListener } from "../utils/safe-dom";
 import "./animations.css";
 
 export function App({ initialMetadata }: { initialMetadata: MetadataResult }) {
@@ -108,9 +109,9 @@ export function App({ initialMetadata }: { initialMetadata: MetadataResult }) {
       }
     };
 
-    document.addEventListener("click", handleClickOutside);
+    addDocListener(document, "click", handleClickOutside);
     return () => {
-      document.removeEventListener("click", handleClickOutside);
+      removeDocListener(document, "click", handleClickOutside);
     };
   }, [showSettingsMenu]);
 
@@ -128,9 +129,9 @@ export function App({ initialMetadata }: { initialMetadata: MetadataResult }) {
       }
     };
 
-    document.addEventListener("click", handleClickOutside);
+    addDocListener(document, "click", handleClickOutside);
     return () => {
-      document.removeEventListener("click", handleClickOutside);
+      removeDocListener(document, "click", handleClickOutside);
     };
   }, [showPositionMenu]);
 
@@ -241,7 +242,7 @@ export function App({ initialMetadata }: { initialMetadata: MetadataResult }) {
             style={{ "--panel-origin": getPanelOrigin() } as any}
           >
             {loading && <LoadingIndicator />}
-            <ErrorBoundary>
+            <ErrorBoundary resetKey={metadata}>
             <MetadataLayout
               metadata={metadata}
               refreshMetadata={refreshMetadata}

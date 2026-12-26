@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, createIsolatedContainer, getHost } from "./shadow-dom";
 
 afterEach(() => {
@@ -26,5 +26,26 @@ describe("createIsolatedContainer", () => {
     expect(host.isConnected).toBe(false);
     expect(decoy?.isConnected).toBe(true);
     expect(getHost()).toBeNull();
+  });
+
+  it("falls back to a <style> element when a constructed sheet is not possible", () => {
+    vi.stubGlobal("CSSStyleSheet", class {
+      constructor() { throw new TypeError("not supported"); }
+    });
+    const roots: ShadowRoot[] = [];
+    const original = Element.prototype.attachShadow;
+    const spy = vi.spyOn(Element.prototype, "attachShadow").mockImplementation(function (this: Element, init) {
+      const root = original.call(this, init);
+      roots.push(root);
+      return root;
+    });
+    try {
+      createIsolatedContainer();
+      expect(roots).toHaveLength(1);
+      expect(roots[0].querySelector("style")).not.toBeNull();
+    } finally {
+      spy.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });

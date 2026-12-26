@@ -5,6 +5,7 @@ import { enableOrDisable } from "..";
 import { stateManager } from "../state";
 import { logger } from "./logger";
 import { getHost } from "./shadow-dom";
+import { addDocListener, removeDocListener } from "./safe-dom";
 
 // Configuration
 const TAP_COUNT_THRESHOLD = 5;
@@ -111,13 +112,13 @@ export function initTapDetector(enabled: boolean = false) {
 
   tapFeatureEnabled = enabled;
   if (clickListener) {
-    document.removeEventListener('click', clickListener);
+    removeDocListener(document, 'click', clickListener);
     clickListener = null;
   }
   if (!enabled) return;
 
   clickListener = onDocumentClick;
-  document.addEventListener('click', clickListener);
+  addDocListener(document, 'click', clickListener);
 
   logger.info('MetaScan: Tap detector initialized');
 }

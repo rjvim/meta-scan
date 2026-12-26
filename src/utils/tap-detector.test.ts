@@ -24,9 +24,10 @@ afterEach(() => {
 describe("tap detector", () => {
   it("never reads the page: a tag in the page does not turn it on", () => {
     document.body.innerHTML = `<script src="x?meta-scan" data-enable-tap-feature="true"></script>`;
-    initTapDetector(false);
+    // The caller passes no option. The tag in the page must not switch it on.
+    initTapDetector();
     expect(checkTapFeatureEnabled()).toBe(false);
-    tapFive(() => fakeClick({ isTrusted: true }));
+    for (let i = 0; i < 5; i++) document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(toggle).not.toHaveBeenCalled();
   });
 

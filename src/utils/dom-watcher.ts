@@ -4,7 +4,12 @@
  */
 import { debounce } from "./index";
 import { logger } from "./logger";
-import { getHead } from "./safe-dom";
+import {
+  addDocListener,
+  getHead,
+  getVisibilityState,
+  removeDocListener,
+} from "./safe-dom";
 
 type MetadataChangeCallback = (isReload: boolean) => void;
 
@@ -23,7 +28,7 @@ export function initDOMWatcher(callback: MetadataChangeCallback): void {
   changeCallback = callback;
 
   // Set up page visibility change detection
-  document.addEventListener("visibilitychange", handleVisibilityChange);
+  addDocListener(document, "visibilitychange", handleVisibilityChange);
 
   // Handle page reloads and navigation
   window.addEventListener("beforeunload", handleBeforeUnload);
@@ -140,7 +145,7 @@ function handleLoad(): void {
  * Handle visibility change events (tab focus/blur)
  */
 function handleVisibilityChange(): void {
-  if (document.visibilityState === "visible") {
+  if (getVisibilityState(document) === "visible") {
     // Page became visible again (tab focus) - check for changes
     if (changeCallback) changeCallback(true);
   }
@@ -155,7 +160,7 @@ export function cleanup(): void {
     observer = null;
   }
 
-  document.removeEventListener("visibilitychange", handleVisibilityChange);
+  removeDocListener(document, "visibilitychange", handleVisibilityChange);
   window.removeEventListener("beforeunload", handleBeforeUnload);
   window.removeEventListener("load", handleLoad);
   isObserving = false;
