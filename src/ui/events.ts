@@ -6,8 +6,3 @@ export function onTrusted<E extends Event>(
     if (event.isTrusted) handler(event);
   };
 }
-
-/** True when the event started inside the element, shadow DOM included. */
-export function startedInside(event: Event, element: Element | null): boolean {
-  return element !== null && event.composedPath().includes(element);
-}

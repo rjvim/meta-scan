@@ -15,6 +15,22 @@ export function getHost(): HTMLElement | null {
   return host;
 }
 
+// Events that carry what the user types. A closed shadow root does not hold
+// them back: the page would see them with the host <div> as their target, so
+// its single-key shortcuts would run and it could read the text.
+const TYPING_EVENTS = [
+  "keydown", "keypress", "keyup",
+  "beforeinput", "input",
+  "compositionstart", "compositionupdate", "compositionend",
+  "copy", "cut", "paste",
+];
+
+function keepTypingInside(mount: HTMLElement): void {
+  for (const type of TYPING_EVENTS) {
+    mount.addEventListener(type, (event) => event.stopPropagation());
+  }
+}
+
 function addStyles(shadowRoot: ShadowRoot): void {
   // A constructed stylesheet is not blocked by a page CSP that bans inline
   // styles. Fall back to a <style> element where it is not supported.
@@ -44,6 +60,7 @@ export function createIsolatedContainer(): { host: HTMLElement; mount: HTMLEleme
 
   const mount = createElement(document, "div");
   mount.className = "meta-scan-mount";
+  keepTypingInside(mount);
   shadowRoot.appendChild(mount);
 
   getBody(document)?.appendChild(container);

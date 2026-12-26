@@ -13,6 +13,7 @@
         "noImplicitReturns": true,
         "noFallthroughCasesInSwitch": true,
         "importHelpers": true,
+        "allowImportingTsExtensions": true,
         "skipLibCheck": true,
         "types": ["node"],
         "esModuleInterop": true,

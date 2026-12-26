@@ -1,6 +1,6 @@
 /**
  * Where the panel's saved state lives. The default is localStorage. An
- * extension passes its own (for example one backed by chrome.storage.local),
+ * extension passes its own (one backed by the browser's extension storage),
  * because a content script's localStorage is the page's own.
  */
 export interface StoragePort {

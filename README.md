@@ -1,11 +1,11 @@
 # MetaScan: Lightweight Webpage Metadata Extraction Tool
 
-MetaScan is a lightweight (about 39.4 kB gzipped) client-side JavaScript tool that extracts and visualizes metadata from any webpage via a simple script tag. It provides an intuitive UI with standardized metadata formatting to analyze and offer insights into basic meta tags, Open Graph, Twitter Cards, technical metadata, and structured data.
+MetaScan is a lightweight (about 40 kB gzipped) client-side JavaScript tool that extracts and visualizes metadata from any webpage via a simple script tag. It provides an intuitive UI with standardized metadata formatting to analyze and offer insights into basic meta tags, Open Graph, Twitter Cards, technical metadata, and structured data.
 
 ## Why Choose MetaScan?
 
 ✨ **Immediate Visibility** - Get instant access to all webpage metadata without leaving your site  
-⚡ **Fast Performance** - Small footprint (about 39.4 kB gzipped, 147.5 kB raw) with no dependencies to load: Preact is bundled into the one script file  
+⚡ **Fast Performance** - Small footprint (about 40 kB gzipped, 148 kB raw) with no dependencies to load: Preact is bundled into the one script file  
 🛠️ **Developer Friendly** - Perfect for debugging, testing, and validating metadata implementations  
 🔄 **SEO Insights** - Identify and fix metadata issues that impact search rankings  
 🌗 **Clean UI** - Modern interface with dark/light mode  
@@ -74,7 +74,7 @@ Add the script tag to your HTML. Use `https://`, an exact version, and the `inte
 <script
   crossorigin="anonymous"
   src="https://cdn.jsdelivr.net/npm/meta-scan@0.16.0/dist/auto.global.js"
-  integrity="sha384-Y0bIm/M6txrhy3Qs+DR+OH1A1rG1fHabpUAmSqAlBK5S/+UBuqj677V6A9hdI/ja"
+  integrity="sha384-mRrabXRJ7HBRabSkwYPmmQy4p1LkpXQSrMgWNJgA7PnqeTnE0PIGVpnwXjjEeZsm"
   data-auto-enable="true"
 ></script>
 ```
@@ -85,7 +85,7 @@ Add the script tag to your HTML. Use `https://`, an exact version, and the `inte
 <script
   crossorigin="anonymous"
   src="https://unpkg.com/meta-scan@0.16.0/dist/auto.global.js"
-  integrity="sha384-Y0bIm/M6txrhy3Qs+DR+OH1A1rG1fHabpUAmSqAlBK5S/+UBuqj677V6A9hdI/ja"
+  integrity="sha384-mRrabXRJ7HBRabSkwYPmmQy4p1LkpXQSrMgWNJgA7PnqeTnE0PIGVpnwXjjEeZsm"
   data-auto-enable="true"
 ></script>
 ```
@@ -116,6 +116,8 @@ You can copy `auto.global.js` to your own server under any name. The script read
 
 The panel lives in a closed shadow root. That does not protect a script-tag install from a page that patches `Element.prototype.attachShadow` before MetaScan loads: such a page can still reach the root. Use MetaScan on pages you control.
 
+Keys typed in the panel stay in the panel, so they do not start the page's own shortcuts. One case cannot be closed while the panel lives in the page: a page listener in the capture phase (`addEventListener("keydown", fn, true)`) still sees each key. This is true for the script tag and for the Chrome extension.
+
 ### Using it on a server
 
 The package has a `meta-scan/core` entry that extracts metadata from any DOM `Document`, such as one parsed by `linkedom`. It does not load Preact, CSS or `window`:
@@ -136,7 +138,7 @@ You can control whether MetaScan is enabled on page load with the `data-auto-ena
 <script
   crossorigin="anonymous"
   src="https://cdn.jsdelivr.net/npm/meta-scan@0.16.0/dist/auto.global.js"
-  integrity="sha384-Y0bIm/M6txrhy3Qs+DR+OH1A1rG1fHabpUAmSqAlBK5S/+UBuqj677V6A9hdI/ja"
+  integrity="sha384-mRrabXRJ7HBRabSkwYPmmQy4p1LkpXQSrMgWNJgA7PnqeTnE0PIGVpnwXjjEeZsm"
   data-auto-enable="false"
 ></script>
 ```
@@ -176,7 +178,7 @@ The 5-tap feature allows users to toggle MetaScan visibility by tapping 5 times 
 <script
   crossorigin="anonymous"
   src="https://cdn.jsdelivr.net/npm/meta-scan@0.16.0/dist/auto.global.js"
-  integrity="sha384-Y0bIm/M6txrhy3Qs+DR+OH1A1rG1fHabpUAmSqAlBK5S/+UBuqj677V6A9hdI/ja"
+  integrity="sha384-mRrabXRJ7HBRabSkwYPmmQy4p1LkpXQSrMgWNJgA7PnqeTnE0PIGVpnwXjjEeZsm"
   data-enable-tap-feature="true"
 ></script>
 ```
@@ -360,6 +362,32 @@ MetaScan has been refactored for better maintainability and extensibility:
   - Opt-in 5-tap feature with `data-enable-tap-feature` attribute
   - Improved initialization with better attribute handling
   - Consistent state management across features
+
+## Chrome Extension
+
+The same panel also ships as a Manifest V3 Chrome extension, built from the same source. It is not part of the npm package.
+
+Build and load it unpacked:
+
+1. `pnpm install && pnpm build:extension` writes `dist-extension/`.
+2. Open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `dist-extension/`.
+3. Click the toolbar icon: the panel opens on the current page. A second click closes it, a third opens it again with fresh data.
+
+`pnpm package:extension` also writes `dist-extension-<version>.zip`.
+
+On pages where Chrome allows no scripts (`chrome://`, the Web Store) and on pages that have no place for a panel (XML, RSS, SVG, a frameset, a page that is still empty) the icon shows the badge "n/a" and a title that says so.
+
+If the site has its own MetaScan panel, the extension hides it while its own panel is on the page and shows it again when you close with the toolbar icon.
+
+Permissions, and nothing else is requested:
+
+| Permission | Used for |
+|---|---|
+| `activeTab` | Run the panel on the tab where you clicked the icon, only after that click |
+| `scripting` | Inject the panel script into that tab, in the extension's isolated world |
+| `storage` | Remember panel position and theme for all sites (`chrome.storage.local`) |
+
+The extension makes no network calls. Preview images load only when you click "Load preview".
 
 ## License
 

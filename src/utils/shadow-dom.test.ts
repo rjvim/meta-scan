@@ -28,6 +28,27 @@ describe("createIsolatedContainer", () => {
     expect(getHost()).toBeNull();
   });
 
+  it("keeps typing events from the page, but not from the panel", () => {
+    const { mount } = createIsolatedContainer();
+    const input = document.createElement("input");
+    mount.appendChild(input);
+    const page = vi.fn();
+    const panel = vi.fn();
+    const types = ["keydown", "keypress", "keyup", "beforeinput", "input", "compositionupdate", "copy", "cut", "paste"];
+    for (const type of types) {
+      document.addEventListener(type, page);
+      input.addEventListener(type, panel);
+      input.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
+    }
+    // The same kind of event with another name does get out.
+    document.addEventListener("click", page);
+    expect(panel).toHaveBeenCalledTimes(types.length);
+    expect(page).not.toHaveBeenCalled();
+    input.dispatchEvent(new Event("click", { bubbles: true, composed: true }));
+    expect(page).toHaveBeenCalledTimes(1);
+    for (const type of [...types, "click"]) document.removeEventListener(type, page);
+  });
+
   it("falls back to a <style> element when a constructed sheet is not possible", () => {
     vi.stubGlobal("CSSStyleSheet", class {
       constructor() { throw new TypeError("not supported"); }

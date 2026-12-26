@@ -3,6 +3,27 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Nothing is inherited from the page. The page can style the host element with
+   its own rules, so the reset that counts is on the mount inside the root.
+   `all` leaves out direction and unicode-bidi. */
+:host {
+  all: initial;
+  display: block;
+}
+
+.meta-scan-mount {
+  all: initial;
+  display: block;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: theme("fontFamily.sans");
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  tab-size: 4;
+}
+
 /* MetaScan specific styles */
 .meta-scan-app {
   font-family: system-ui, -apple-system, sans-serif;
