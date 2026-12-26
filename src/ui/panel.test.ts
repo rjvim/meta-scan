@@ -151,7 +151,8 @@ describe("MetadataLayout", () => {
       expect(press({ key: "f", metaKey: true }).defaultPrevented).toBe(true);
       expect(focus).toHaveBeenCalledTimes(2);
       input.value = "abc";
-      act(() => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+      // What typing sends. preact/compat turns onChange of a text box into this event.
+      act(() => { input.dispatchEvent(new Event("input", { bubbles: true })); });
       press({ key: "Escape" });
       expect(input.value).toBe("");
       expect(page).not.toHaveBeenCalled();
