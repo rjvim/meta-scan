@@ -17,9 +17,8 @@ import { useCallback } from "preact/hooks";
 import { Button } from "./components/Button";
 import { Toast } from "./components/Toast";
 import { copyToClipboard } from "./clipboard";
-import { onTrusted, startedInside } from "./events";
+import { onTrusted } from "./events";
 import { safeImageUrl } from "./image-url";
-import { addDocListener, removeDocListener } from "../utils/safe-dom";
 import { getJsonLdType, getTypeFromUrl } from "./type-name";
 
 // Define the order of fields for each category
@@ -447,11 +446,14 @@ const MetadataLayout = ({
     };
   }, []);
 
-  // Add keyboard shortcut for search (Ctrl+F or Cmd+F)
+  // Keyboard shortcuts for search (Ctrl+F or Cmd+F, Escape). The listener is
+  // on the panel itself: key events do not leave the shadow root.
   useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       // Check if Ctrl+F or Cmd+F is pressed
-      if (!startedInside(e, rootRef.current)) return;
       if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
         e.preventDefault(); // Prevent browser's default search
         searchInputRef.current?.focus();
@@ -464,9 +466,9 @@ const MetadataLayout = ({
       }
     };
     
-    addDocListener(document, 'keydown', handleKeyDown);
+    root.addEventListener('keydown', handleKeyDown);
     return () => {
-      removeDocListener(document, 'keydown', handleKeyDown);
+      root.removeEventListener('keydown', handleKeyDown);
     };
   }, [searchTerm]);
 

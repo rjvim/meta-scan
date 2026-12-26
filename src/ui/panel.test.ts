@@ -2,11 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { h, render, type VNode } from "preact";
 import { act } from "preact/test-utils";
 
-vi.mock("../utils/shadow-dom", () => ({ createIsolatedContainer: vi.fn() }));
-
 import MetadataLayout, { MetadataImage, MetadataItem } from "./MetadataLayout";
 import { ErrorBoundary } from "./error-boundary";
 import { extractMetadata } from "../core";
+import { cleanup, createIsolatedContainer } from "../utils/shadow-dom";
 
 let host: HTMLElement;
 
@@ -130,6 +129,37 @@ describe("MetadataLayout", () => {
     const inside = new KeyboardEvent("keydown", { key: "f", ctrlKey: true, bubbles: true, cancelable: true });
     input.dispatchEvent(inside);
     expect(inside.defaultPrevented).toBe(true);
+  });
+
+  it("keeps Ctrl/Cmd+F and Esc working in the closed root, unseen by the page", async () => {
+    const { mount: inRoot } = createIsolatedContainer();
+    host = inRoot;
+    const page = vi.fn();
+    document.addEventListener("keydown", page);
+    try {
+      await act(async () => render(h(MetadataLayout, layoutProps(extractMetadata())), inRoot));
+      const input = inRoot.querySelector("input")!;
+      const press = (init: KeyboardEventInit) => {
+        const event = new KeyboardEvent("keydown", { ...init, bubbles: true, composed: true, cancelable: true });
+        act(() => { input.dispatchEvent(event); });
+        return event;
+      };
+      // Not the real ones: happy-dom sends an extra change event on blur.
+      const focus = vi.spyOn(input, "focus").mockImplementation(() => {});
+      vi.spyOn(input, "blur").mockImplementation(() => {});
+      expect(press({ key: "f", ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(press({ key: "f", metaKey: true }).defaultPrevented).toBe(true);
+      expect(focus).toHaveBeenCalledTimes(2);
+      input.value = "abc";
+      act(() => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+      press({ key: "Escape" });
+      expect(input.value).toBe("");
+      expect(page).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener("keydown", page);
+      render(null, inRoot);
+      cleanup();
+    }
   });
 });
 

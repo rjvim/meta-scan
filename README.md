@@ -116,6 +116,8 @@ You can copy `auto.global.js` to your own server under any name. The script read
 
 The panel lives in a closed shadow root. That does not protect a script-tag install from a page that patches `Element.prototype.attachShadow` before MetaScan loads: such a page can still reach the root. Use MetaScan on pages you control.
 
+Keys typed in the panel stay in the panel, so they do not start the page's own shortcuts. One case cannot be closed while the panel lives in the page: a page listener in the capture phase (`addEventListener("keydown", fn, true)`) still sees each key. This is true for the script tag and for the Chrome extension.
+
 ### Using it on a server
 
 The package has a `meta-scan/core` entry that extracts metadata from any DOM `Document`, such as one parsed by `linkedom`. It does not load Preact, CSS or `window`:
