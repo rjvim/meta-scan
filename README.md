@@ -1,11 +1,11 @@
 # MetaScan: Lightweight Webpage Metadata Extraction Tool
 
-MetaScan is a lightweight (about 39.4 kB gzipped) client-side JavaScript tool that extracts and visualizes metadata from any webpage via a simple script tag. It provides an intuitive UI with standardized metadata formatting to analyze and offer insights into basic meta tags, Open Graph, Twitter Cards, technical metadata, and structured data.
+MetaScan is a lightweight (about 40 kB gzipped) client-side JavaScript tool that extracts and visualizes metadata from any webpage via a simple script tag. It provides an intuitive UI with standardized metadata formatting to analyze and offer insights into basic meta tags, Open Graph, Twitter Cards, technical metadata, and structured data.
 
 ## Why Choose MetaScan?
 
 ✨ **Immediate Visibility** - Get instant access to all webpage metadata without leaving your site  
-⚡ **Fast Performance** - Small footprint (about 39.4 kB gzipped, 147.5 kB raw) with no dependencies to load: Preact is bundled into the one script file  
+⚡ **Fast Performance** - Small footprint (about 40 kB gzipped, 148 kB raw) with no dependencies to load: Preact is bundled into the one script file  
 🛠️ **Developer Friendly** - Perfect for debugging, testing, and validating metadata implementations  
 🔄 **SEO Insights** - Identify and fix metadata issues that impact search rankings  
 🌗 **Clean UI** - Modern interface with dark/light mode  
