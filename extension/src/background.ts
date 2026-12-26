@@ -3,6 +3,8 @@
  * into the top frame of that tab, in the isolated world. Nothing from the
  * page is read or passed on.
  */
+import type { PanelResult } from "./panel-result";
+
 const TITLE = "MetaScan";
 const BLOCKED_TITLE = "MetaScan cannot run on this page";
 const BLOCKED_BADGE = "n/a";
@@ -21,14 +23,16 @@ export async function onActionClick(tab: chrome.tabs.Tab): Promise<void> {
   const tabId = tab.id;
   if (tabId === undefined) return;
   try {
-    await chrome.scripting.executeScript({
+    const [frame] = await chrome.scripting.executeScript<[], Promise<PanelResult>>({
       target: { tabId, allFrames: false },
       files: ["panel.js"],
       world: "ISOLATED",
     });
-    await markReady(tabId);
+    // Chrome ran the script, but the page has no place for a panel (XML, SVG).
+    if (frame?.result === "failed") await markBlocked(tabId);
+    else await markReady(tabId);
   } catch {
-    // chrome://, the Web Store, a PDF viewer and similar pages refuse scripts.
+    // chrome://, the Web Store and similar pages refuse scripts.
     try {
       await markBlocked(tabId);
     } catch {

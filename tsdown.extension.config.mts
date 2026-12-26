@@ -29,5 +29,11 @@ const shared = {
 
 export default defineConfig([
   { ...shared, entry: { background: "./extension/src/background.ts" }, clean: true },
-  { ...shared, entry: { panel: "./extension/src/panel.ts" } },
+  {
+    ...shared,
+    entry: { panel: "./extension/src/panel.ts" },
+    // The last value of an injected file is what executeScript returns.
+    // postFooter is added after minify, which would drop a bare name.
+    outputOptions: { ...shared.outputOptions, postFooter: "globalThis.__metaScanResult;" },
+  },
 ]);

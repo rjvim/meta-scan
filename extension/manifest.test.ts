@@ -45,6 +45,11 @@ describe.skipIf(!built)("built extension", () => {
     }
   });
 
+  it("the panel script ends with its result, which executeScript hands to the background", () => {
+    const code = fs.readFileSync(path.join(dist, "panel.js"), "utf8");
+    expect(code.trimEnd().endsWith("globalThis.__metaScanResult;")).toBe(true);
+  });
+
   it("the panel script does not publish window.MetaScan or read script tag options", () => {
     const code = fs.readFileSync(path.join(dist, "panel.js"), "utf8");
     expect(code).not.toMatch(/window\.MetaScan\s*=/);

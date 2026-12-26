@@ -44,6 +44,20 @@ describe("background", () => {
     expect(setTitle).toHaveBeenCalledWith({ tabId: 3, title: expect.stringContaining("cannot run") });
   });
 
+  it("shows the badge when the script ran but the panel could not open, and clears it on a good run", async () => {
+    executeScript.mockResolvedValue([{ frameId: 0, documentId: "a", result: "failed" }]);
+    click({ id: 5 } as chrome.tabs.Tab);
+    await flush();
+    expect(setBadgeText).toHaveBeenLastCalledWith({ tabId: 5, text: "n/a" });
+    expect(setTitle).toHaveBeenLastCalledWith({ tabId: 5, title: expect.stringContaining("cannot run") });
+    for (const result of ["opened", "closed"]) {
+      executeScript.mockResolvedValue([{ frameId: 0, documentId: "a", result }]);
+      click({ id: 5 } as chrome.tabs.Tab);
+      await flush();
+      expect(setBadgeText).toHaveBeenLastCalledWith({ tabId: 5, text: "" });
+    }
+  });
+
   it("does nothing for a click without a tab id", async () => {
     click({} as chrome.tabs.Tab);
     await flush();

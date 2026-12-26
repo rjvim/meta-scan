@@ -6,8 +6,9 @@
  */
 import { stateManager } from "~/state";
 import { renderUI, unmountUI } from "~/ui";
-import { queryAll } from "~/utils/safe-dom";
+import { getBody, queryAll } from "~/utils/safe-dom";
 import { getHost } from "~/utils/shadow-dom";
+import type { PanelResult } from "./panel-result";
 import { createChromeStoragePort } from "./storage";
 
 // The page's script tag panel and the panel of a reloaded extension use this
@@ -20,6 +21,8 @@ const OWN_ATTR = "data-meta-scan-extension";
 // On a site panel that is hidden: its inline display from before. It stays on
 // the element, so the panel can come back after the extension was reloaded.
 const HIDDEN_ATTR = "data-meta-scan-display";
+
+const HTML_NS = "http://www.w3.org/1999/xhtml";
 
 interface Marker {
   close(): void;
@@ -51,7 +54,14 @@ function showAgain(hidden: HTMLElement[]): void {
   }
 }
 
-async function open(): Promise<void> {
+/** False for XML, SVG, a frameset, or a page that has no body yet. */
+function canMount(): boolean {
+  const body = getBody(document);
+  return body?.namespaceURI === HTML_NS && body.tagName.toUpperCase() === "BODY";
+}
+
+async function open(): Promise<PanelResult> {
+  if (!canMount()) return "failed";
   let hidden: HTMLElement[] = [];
   const marker: Marker = {
     close() {
@@ -65,18 +75,26 @@ async function open(): Promise<void> {
   world[MARKER] = marker;
   try {
     const port = await createChromeStoragePort();
-    if (world[MARKER] !== marker) return; // closed while loading
+    if (world[MARKER] !== marker) return "closed"; // closed while loading
     hidden = clearTheWay();
     stateManager.setStorage(port);
     stateManager.updateState({ isOpen: true });
     renderUI();
     getHost()?.setAttribute(OWN_ATTR, "");
-  } catch (err) {
+    return "opened";
+  } catch {
     marker.close();
-    throw err;
+    return "failed";
   }
 }
 
-const existing = world[MARKER];
-if (existing) existing.close();
-else void open();
+function toggle(): Promise<PanelResult> {
+  const existing = world[MARKER];
+  if (!existing) return open();
+  existing.close();
+  return Promise.resolve("closed");
+}
+
+// The build ends panel.js with this name, so executeScript gives the result
+// to the background script.
+globalThis.__metaScanResult = toggle();

@@ -6,6 +6,12 @@ const flush = () => new Promise((r) => setTimeout(r, 20));
 const world = globalThis as unknown as Record<string, unknown>;
 const shown = () =>
   [...document.querySelectorAll<HTMLElement>("#meta-scan-root")].filter((el) => el.style.display !== "none");
+/** The prototype that holds `body`; the panel reads it from there. */
+const bodyOwner = (): Document => {
+  let proto = Object.getPrototypeOf(document);
+  while (!Object.hasOwn(proto, "body")) proto = Object.getPrototypeOf(proto);
+  return proto;
+};
 const hosts = () => document.querySelectorAll("#meta-scan-root").length;
 
 /** One injection of panel.js into the page. */
@@ -106,5 +112,40 @@ describe("panel injection", () => {
     expect(String(store[STORAGE_KEY])).toContain('"theme":"dark"');
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
     expect((window as unknown as { MetaScan?: unknown }).MetaScan).toBeUndefined();
+  });
+
+  it("reports what it did", async () => {
+    await inject();
+    expect(await globalThis.__metaScanResult).toBe("opened");
+    await inject();
+    expect(await globalThis.__metaScanResult).toBe("closed");
+  });
+
+  it.each([
+    ["no body", () => null],
+    ["a frameset", () => document.createElement("frameset")],
+    ["an SVG document", () => document.createElementNS("http://www.w3.org/2000/svg", "body")],
+  ])("reports a failure on a page with %s and can try again", async (_name, body) => {
+    const spy = vi.spyOn(bodyOwner(), "body", "get").mockImplementation(body as () => HTMLElement);
+    await inject();
+    spy.mockRestore();
+    expect(await globalThis.__metaScanResult).toBe("failed");
+    expect(hosts()).toBe(0);
+    await inject();
+    expect(await globalThis.__metaScanResult).toBe("opened");
+  });
+
+  it("puts the site's panel back when its own cannot be made", async () => {
+    const site = document.createElement("div");
+    site.id = "meta-scan-root";
+    document.body.appendChild(site);
+    const spy = vi.spyOn(Element.prototype, "attachShadow").mockImplementation(() => {
+      throw new Error("not supported");
+    });
+    await inject();
+    spy.mockRestore();
+    expect(await globalThis.__metaScanResult).toBe("failed");
+    expect(shown()).toEqual([site]);
+    expect(world.__metaScanExtension).toBeUndefined();
   });
 });
