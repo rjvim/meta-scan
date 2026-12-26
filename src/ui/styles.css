@@ -115,3 +115,18 @@
 .meta-scan-hidden {
   display: none !important;
 }
+
+/* Theme change fades inside the panel only. :where keeps utility classes in charge. */
+:where(.meta-scan-container, .meta-scan-container *) {
+  transition-property: background-color, border-color, color, fill, stroke;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meta-scan-container,
+  .meta-scan-container * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
